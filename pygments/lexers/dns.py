@@ -8,7 +8,7 @@
     :license: BSD, see LICENSE for details.
 """
 
-import re
+from pygments import _re as re
 
 from pygments.token import Comment, Operator, Keyword, Name, String, \
     Number, Punctuation, Whitespace, Literal

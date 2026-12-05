@@ -11,7 +11,7 @@
 from pygments.lexer import RegexLexer, words
 from pygments.token import Name, Text, Keyword, Whitespace, Number, Comment
 
-import re
+from pygments import _re as re
 
 __all__ = ['AMDGPULexer']
 

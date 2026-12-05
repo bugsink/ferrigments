@@ -8,7 +8,7 @@
     :license: BSD, see LICENSE for details.
 """
 
-import re
+from pygments import _re as re
 from bisect import bisect
 
 from pygments.lexer import RegexLexer, bygroups, default, include, this, using, words

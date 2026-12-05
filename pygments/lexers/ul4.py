@@ -8,7 +8,7 @@
     :license: BSD, see LICENSE for details.
 """
 
-import re
+from pygments import _re as re
 
 from pygments.lexer import RegexLexer, DelegatingLexer, bygroups, words, include
 from pygments.token import Comment, Text, Keyword, String, Number, Literal, \

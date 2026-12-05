@@ -9,7 +9,7 @@
     :license: BSD, see LICENSE for details.
 """
 
-import re
+from pygments import _re as re
 
 from pygments.lexer import RegexLexer, bygroups, include, using, words
 from pygments.lexers.python import PythonLexer

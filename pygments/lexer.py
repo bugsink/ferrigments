@@ -8,11 +8,11 @@
     :license: BSD, see LICENSE for details.
 """
 
-import re
+from pygments import _re as re
 import sys
 import time
-from threading import Lock
 
+from pygments._regex_budget import active_budget
 from pygments.filter import apply_filters, Filter
 from pygments.filters import get_filter_by_name
 from pygments.token import Error, Text, Other, Whitespace, _TokenType
@@ -207,6 +207,10 @@ class Lexer(metaclass=LexerMeta):
     def _preprocess_lexer_input(self, text):
         """Apply preprocessing such as decoding the input, removing BOM and normalizing newlines."""
 
+        budget = active_budget.get()
+        if budget is not None:
+            budget._spend(len(text))
+
         if not isinstance(text, str):
             if self.encoding == 'guess':
                 text, _ = guess_decode(text)
@@ -265,13 +269,10 @@ class Lexer(metaclass=LexerMeta):
         If `unfiltered` is set to `True`, the filtering mechanism is
         bypassed even if filters are defined.
         """
-        return self._get_tokens(text, unfiltered)
-
-    def _get_tokens(self, text, unfiltered=False, *, tokenize=None):
         text = self._preprocess_lexer_input(text)
 
         def streamer():
-            for _, t, v in (tokenize or self.get_tokens_unprocessed)(text):
+            for _, t, v in self.get_tokens_unprocessed(text):
                 yield t, v
         stream = streamer()
         if not unfiltered:
@@ -409,10 +410,6 @@ def bygroups(*args):
                             yield item
         if ctx:
             ctx.pos = match.end()
-
-    callback._regex_budget_safe = all(
-        action is None or type(action) is _TokenType for action in args
-    )
     return callback
 
 
@@ -517,9 +514,6 @@ class RegexLexerMeta(LexerMeta):
             regex = regex.get()
         return re.compile(regex, rflags).match
 
-    def _process_default_match(cls):
-        return re.compile('').match
-
     def _process_token(cls, token):
         """Preprocess the token component of a token definition."""
         assert type(token) is _TokenType or callable(token), \
@@ -567,7 +561,7 @@ class RegexLexerMeta(LexerMeta):
         assert state[0] != '#', f"invalid state name {state!r}"
         if state in processed:
             return processed[state]
-        tokens = processed[state] = []
+        tokens = processed[state] = re.Rules()
         rflags = cls.flags
         for tdef in unprocessed[state]:
             if isinstance(tdef, include):
@@ -583,7 +577,7 @@ class RegexLexerMeta(LexerMeta):
                 continue
             if isinstance(tdef, default):
                 new_state = cls._process_new_state(tdef.state, unprocessed, processed)
-                tokens.append((cls._process_default_match(), None, new_state))
+                tokens.append((re.compile('').match, None, new_state))
                 continue
 
             assert type(tdef) is tuple, f"wrong rule def {tdef!r}"
@@ -675,35 +669,6 @@ class RegexLexerMeta(LexerMeta):
         return type.__call__(cls, *args, **kwds)
 
 
-class _LazyRegexRules:
-    """Defer compiling this lexer's regular expressions until they are used."""
-
-    def __init__(self):
-        self._lock = Lock()
-        self._rules = None
-
-    def __set_name__(self, owner, name):
-        self._owner = owner
-
-    def __get__(self, instance, owner):
-        if self._rules is None:
-            with self._lock:
-                if self._rules is None:
-                    cls = self._owner
-                    cls._all_tokens = {}
-                    cls._tmpname = 0
-                    self._rules = cls.process_tokendef('', cls.get_tokendefs())
-        return self._rules
-
-
-def _match_regex_rules(rules, text, pos):
-    for rexmatch, action, new_state in rules:
-        match = rexmatch(text, pos)
-        if match:
-            return match, action, new_state
-    return None
-
-
 class RegexLexer(Lexer, metaclass=RegexLexerMeta):
     """
     Base for simple stateful regular expression-based lexers.
@@ -745,46 +710,44 @@ class RegexLexer(Lexer, metaclass=RegexLexerMeta):
 
         ``stack`` is the initial stack (default: ``['root']``)
         """
-        yield from self._get_tokens_unprocessed(text, stack, self._tokens, _match_regex_rules)
-
-    def _get_tokens_unprocessed(self, text, stack, tokendefs, match_rules):
         pos = 0
+        tokendefs = self._tokens
         statestack = list(stack)
         statetokens = tokendefs[statestack[-1]]
         while 1:
-            matched = match_rules(statetokens, text, pos)
-            if matched is not None:
-                m, action, new_state = matched
-                if action is not None:
-                    if type(action) is _TokenType:
-                        yield pos, action, m.group()
-                    else:
-                        yield from action(self, m)
-                pos = m.end()
-                if new_state is not None:
-                    # state transition
-                    if isinstance(new_state, tuple):
-                        for state in new_state:
-                            if state == '#pop':
-                                if len(statestack) > 1:
-                                    statestack.pop()
-                            elif state == '#push':
-                                statestack.append(statestack[-1])
-                            else:
-                                statestack.append(state)
-                    elif isinstance(new_state, int):
-                        # pop, but keep at least one state on the stack
-                        # (random code leading to unexpected pops should
-                        # not allow exceptions)
-                        if abs(new_state) >= len(statestack):
-                            del statestack[1:]
+            for m, action, new_state in re.match_rules(statetokens, text, pos):
+                if m:
+                    if action is not None:
+                        if type(action) is _TokenType:
+                            yield pos, action, m.group()
                         else:
-                            del statestack[new_state:]
-                    elif new_state == '#push':
-                        statestack.append(statestack[-1])
-                    else:
-                        assert False, f"wrong state def: {new_state!r}"
-                    statetokens = tokendefs[statestack[-1]]
+                            yield from action(self, m)
+                    pos = m.end()
+                    if new_state is not None:
+                        # state transition
+                        if isinstance(new_state, tuple):
+                            for state in new_state:
+                                if state == '#pop':
+                                    if len(statestack) > 1:
+                                        statestack.pop()
+                                elif state == '#push':
+                                    statestack.append(statestack[-1])
+                                else:
+                                    statestack.append(state)
+                        elif isinstance(new_state, int):
+                            # pop, but keep at least one state on the stack
+                            # (random code leading to unexpected pops should
+                            # not allow exceptions)
+                            if abs(new_state) >= len(statestack):
+                                del statestack[1:]
+                            else:
+                                del statestack[new_state:]
+                        elif new_state == '#push':
+                            statestack.append(statestack[-1])
+                        else:
+                            assert False, f"wrong state def: {new_state!r}"
+                        statetokens = tokendefs[statestack[-1]]
+                    break
             else:
                 # We are here only if all state tokens have been considered
                 # and there was not a match on any of them.
@@ -836,8 +799,7 @@ class ExtendedRegexLexer(RegexLexer):
             statetokens = tokendefs[ctx.stack[-1]]
             text = ctx.text
         while 1:
-            for rexmatch, action, new_state in statetokens:
-                m = rexmatch(text, ctx.pos, ctx.end)
+            for m, action, new_state in re.match_rules(statetokens, text, ctx.pos, ctx.end):
                 if m:
                     if action is not None:
                         if type(action) is _TokenType:

@@ -26,14 +26,14 @@
 """
 from io import StringIO, BytesIO
 
-from pygments._regex_budget import RegexBudget, RegexBudgetExceeded, RegexBudgetUnsupported
+from pygments._regex_budget import RegexBudget, RegexBudgetExceeded, RegexBudgetUnsupported, regex_budget
 
 __version__ = '2.21.0'
 __docformat__ = 'restructuredtext'
 
 __all__ = [
     'lex', 'format', 'highlight', 'RegexBudget', 'RegexBudgetExceeded',
-    'RegexBudgetUnsupported',
+    'RegexBudgetUnsupported', 'regex_budget',
 ]
 
 
@@ -44,8 +44,7 @@ def lex(code, lexer, *, budget=None):
     `RegexBudget` or an integer number of regex steps.
     """
     if budget is not None:
-        from pygments._budgeted_lexer import budgeted_tokens
-        return budgeted_tokens(code, lexer, budget)
+        return _budgeted_tokens(code, lexer, budget)
     try:
         return lexer.get_tokens(code)
     except TypeError:
@@ -55,6 +54,23 @@ def lex(code, lexer, *, budget=None):
             raise TypeError('lex() argument must be a lexer instance, '
                             'not a class')
         raise
+
+
+def _budgeted_tokens(code, lexer, budget):
+    if not isinstance(budget, RegexBudget):
+        budget = RegexBudget(budget)
+    try:
+        with regex_budget(budget):
+            tokens = iter(lex(code, lexer))
+        while True:
+            with regex_budget(budget):
+                try:
+                    token = next(tokens)
+                except StopIteration:
+                    return
+            yield token
+    finally:
+        budget._text = budget._subject = None
 
 
 def format(tokens, formatter, outfile=None):  # pylint: disable=redefined-builtin
@@ -89,4 +105,5 @@ def highlight(code, lexer, formatter, outfile=None, *, budget=None):
     """
     if budget is None:
         return format(lex(code, lexer), formatter, outfile)
-    return format(lex(code, lexer, budget=budget), formatter, outfile)
+    with regex_budget(budget):
+        return format(lex(code, lexer), formatter, outfile)

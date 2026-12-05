@@ -41,7 +41,7 @@
 """
 
 import collections
-import re
+from pygments import _re as re
 
 from pygments.lexer import Lexer, RegexLexer, do_insertions, bygroups, words
 from pygments.lexers import _googlesql_builtins

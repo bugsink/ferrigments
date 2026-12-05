@@ -8,9 +8,9 @@
     :license: BSD, see LICENSE for details.
 """
 
-import re
+from pygments import _re as re
 
-from pygments.lexer import _LazyRegexRules, bygroups, combined, default, do_insertions, include, \
+from pygments.lexer import bygroups, combined, default, do_insertions, include, \
     inherit, Lexer, RegexLexer, this, using, words, line_re
 from pygments.token import Text, Comment, Operator, Keyword, Name, String, \
     Number, Punctuation, Other, Generic, Whitespace
@@ -44,7 +44,6 @@ class JavascriptLexer(RegexLexer):
     version_added = ''
 
     flags = re.DOTALL | re.MULTILINE
-    _tokens = _LazyRegexRules()
 
     tokens = {
         'commentsandwhitespace': [

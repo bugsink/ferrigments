@@ -10,7 +10,7 @@
 
 __all__ = ['CELLexer']
 
-import re
+from pygments import _re as re
 
 from pygments.lexer import RegexLexer, words
 from pygments.token import (

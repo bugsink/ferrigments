@@ -13,7 +13,7 @@
 
 __all__ = ['CodeQLLexer']
 
-import re
+from pygments import _re as re
 
 from pygments.lexer import RegexLexer, words
 from pygments.token import Comment, Operator, Keyword, Name, String, \

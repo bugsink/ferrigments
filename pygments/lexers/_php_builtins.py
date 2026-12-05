@@ -3249,7 +3249,7 @@ if __name__ == '__main__':  # pragma: no cover
     import glob
     import os
     import pprint
-    import re
+    from pygments import _re as re
     import shutil
     import tarfile
     from urllib.request import urlretrieve

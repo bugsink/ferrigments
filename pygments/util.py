@@ -8,7 +8,7 @@
     :license: BSD, see LICENSE for details.
 """
 
-import re
+from pygments import _re as re, RegexBudgetExceeded
 from io import TextIOWrapper
 import html
 
@@ -125,6 +125,8 @@ def make_analysator(f):
     def text_analyse(text):
         try:
             rv = f(text)
+        except RegexBudgetExceeded:
+            raise
         except Exception:
             return 0.0
         if not rv:

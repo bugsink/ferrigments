@@ -1092,7 +1092,7 @@ FUNCTIONS = (
 
 
 if __name__ == '__main__':  # pragma: no cover
-    import re
+    from pygments import _re as re
     from urllib.request import FancyURLopener
 
     from pygments.util import format_lines

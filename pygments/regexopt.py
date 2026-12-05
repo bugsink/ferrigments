@@ -9,7 +9,7 @@
     :license: BSD, see LICENSE for details.
 """
 
-import re
+from pygments import _re as re
 from re import escape
 from itertools import groupby
 from operator import itemgetter
