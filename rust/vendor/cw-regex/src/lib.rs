@@ -1414,7 +1414,42 @@ impl Regex {
         end_anchor: bool,
         forbid_empty_at: Option<usize>,
     ) -> Result<Option<Slots>, Exhausted> {
-        let mut steps = 0u64;
+        let mut remaining = STEP_LIMIT;
+        self.exec_with_budget(
+            text,
+            &[],
+            start,
+            anchored,
+            end_anchor,
+            forbid_empty_at,
+            &mut remaining,
+        )
+    }
+
+    /// Match at one position while spending from the caller's remaining budget.
+    ///
+    /// If supplied, properties contains Python's character flags (alphanumeric,
+    /// whitespace, decimal) in bits 0, 1, and 2 at each character offset.
+    pub fn exec_anchored_budgeted(
+        &self,
+        text: &[char],
+        properties: &[u8],
+        start: usize,
+        remaining: &mut u64,
+    ) -> Result<Option<Slots>, Exhausted> {
+        self.exec_with_budget(text, properties, start, true, false, None, remaining)
+    }
+
+    fn exec_with_budget(
+        &self,
+        text: &[char],
+        properties: &[u8],
+        start: usize,
+        anchored: bool,
+        end_anchor: bool,
+        forbid_empty_at: Option<usize>,
+        remaining: &mut u64,
+    ) -> Result<Option<Slots>, Exhausted> {
         let nslots = 2 * (self.ngroups + 1);
         let mut pos = start;
         loop {
@@ -1434,10 +1469,11 @@ impl Regex {
             let m = Matcher {
                 re: self,
                 text,
+                properties,
                 end_anchor,
                 forbid: forbid_empty_at,
             };
-            if let Some(end) = m.run(0, pos, pos, &mut caps, &mut regs, &mut steps)? {
+            if let Some(end) = m.run(0, pos, pos, &mut caps, &mut regs, remaining)? {
                 caps[0] = Some(pos);
                 caps[1] = Some(end);
                 let mut out = Vec::with_capacity(self.ngroups + 1);
@@ -1457,9 +1493,15 @@ impl Regex {
     }
 }
 
+fn spend(remaining: &mut u64) -> Result<(), Exhausted> {
+    *remaining = remaining.checked_sub(1).ok_or(Exhausted)?;
+    Ok(())
+}
+
 struct Matcher<'r, 't> {
     re: &'r Regex,
     text: &'t [char],
+    properties: &'t [u8],
     end_anchor: bool,
     forbid: Option<usize>,
 }
@@ -1479,19 +1521,29 @@ fn fold(c: char) -> char {
 }
 
 impl<'r, 't> Matcher<'r, 't> {
-    fn class_matches(&self, idx: usize, c: char, ic: bool) -> bool {
+    fn class_matches(&self, idx: usize, pos: usize, ic: bool) -> bool {
+        let c = self.text[pos];
         let cls = &self.re.classes[idx];
         let ascii = self.re.flags.ascii || self.re.flavor == Flavor::JavaScript;
+        let properties = (!ascii)
+            .then(|| self.properties.get(pos).copied())
+            .flatten();
         let test = |ch: char| {
+            let properties = properties.filter(|_| ch == c);
             cls.items.iter().any(|it| match it {
                 ClassItem::Range(lo, hi) => *lo <= ch && ch <= *hi,
-                ClassItem::Digit(neg) => is_digit(ch, ascii) != *neg,
-                ClassItem::Word(neg) => is_word(ch, ascii) != *neg,
+                ClassItem::Digit(neg) => {
+                    properties.map_or_else(|| is_digit(ch, ascii), |bits| bits & 4 != 0) != *neg
+                }
+                ClassItem::Word(neg) => {
+                    properties.map_or_else(|| is_word(ch, ascii), |bits| ch == '_' || bits & 1 != 0)
+                        != *neg
+                }
                 ClassItem::Space(neg) => {
                     let sp = if self.re.flavor == Flavor::JavaScript {
                         ch.is_whitespace() || ch == '\u{feff}'
                     } else {
-                        is_space(ch, ascii)
+                        properties.map_or_else(|| is_space(ch, ascii), |bits| bits & 2 != 0)
                     };
                     sp != *neg
                 }
@@ -1508,7 +1560,15 @@ impl<'r, 't> Matcher<'r, 't> {
     }
     fn word_at(&self, i: usize) -> bool {
         let ascii = self.re.flags.ascii || self.re.flavor == Flavor::JavaScript;
-        self.text.get(i).is_some_and(|c| is_word(*c, ascii))
+        if let Some(c) = self.text.get(i) {
+            if !ascii {
+                if let Some(bits) = self.properties.get(i) {
+                    return *c == '_' || bits & 1 != 0;
+                }
+            }
+            return is_word(*c, ascii);
+        }
+        false
     }
     fn assert(&self, a: Assert, pos: usize) -> bool {
         let n = self.text.len();
@@ -1534,18 +1594,15 @@ impl<'r, 't> Matcher<'r, 't> {
         match_start: usize,
         caps: &mut Vec<Option<usize>>,
         regs: &mut Vec<usize>,
-        steps: &mut u64,
+        remaining: &mut u64,
     ) -> Result<Option<usize>, Exhausted> {
         let code = &self.re.progs[prog];
         let mut stack: Vec<Frame> = Vec::new();
         let mut pc = 0usize;
         let mut pos = pos;
         let text = self.text;
-        loop {
-            *steps += 1;
-            if *steps > STEP_LIMIT {
-                return Err(Exhausted);
-            }
+        'program: loop {
+            spend(remaining)?;
             let ok = match &code[pc] {
                 Inst::Char(c, ic) => {
                     if pos < text.len() && (text[pos] == *c || (*ic && fold(text[pos]) == fold(*c)))
@@ -1574,7 +1631,7 @@ impl<'r, 't> Matcher<'r, 't> {
                     }
                 }
                 Inst::Class(idx, ic) => {
-                    if pos < text.len() && self.class_matches(*idx, text[pos], *ic) {
+                    if pos < text.len() && self.class_matches(*idx, pos, *ic) {
                         pos += 1;
                         pc += 1;
                         true
@@ -1613,12 +1670,18 @@ impl<'r, 't> Matcher<'r, 't> {
                     match (s, e) {
                         (Some(s), Some(e)) if s <= e => {
                             let len = e - s;
-                            if pos + len <= text.len()
-                                && (0..len).all(|k| {
+                            let mut matched = pos + len <= text.len();
+                            if matched {
+                                for k in 0..len {
+                                    spend(remaining)?;
                                     let (x, y) = (text[s + k], text[pos + k]);
-                                    x == y || (*ic && fold(x) == fold(y))
-                                })
-                            {
+                                    if x != y && (!*ic || fold(x) != fold(y)) {
+                                        matched = false;
+                                        break;
+                                    }
+                                }
+                            }
+                            if matched {
                                 pos += len;
                                 pc += 1;
                                 true
@@ -1648,31 +1711,29 @@ impl<'r, 't> Matcher<'r, 't> {
                         let inner = Matcher {
                             re: self.re,
                             text,
+                            properties: self.properties,
                             end_anchor: false,
                             forbid: None,
                         };
-                        inner.run(*sub, pos, pos, caps, regs, steps)?.is_some()
+                        inner.run(*sub, pos, pos, caps, regs, remaining)?.is_some()
                     } else {
-                        let starts: Vec<usize> = match width {
-                            Some(w) => {
-                                if *w <= pos {
-                                    vec![pos - w]
-                                } else {
-                                    vec![]
-                                }
-                            }
-                            None => (0..=pos).rev().collect(),
+                        let starts = match width {
+                            Some(w) => pos.checked_sub(*w).map(|p| p..=p),
+                            None => Some(0..=pos),
                         };
                         let mut found = false;
-                        for st in starts {
+                        for st in starts.into_iter().flatten().rev() {
                             let inner = Matcher {
                                 re: self.re,
                                 text: &text[..pos],
+                                properties: self.properties,
                                 end_anchor: true,
                                 forbid: None,
                             };
                             let mut trial = caps.clone();
-                            if let Some(end) = inner.run(*sub, st, st, &mut trial, regs, steps)? {
+                            if let Some(end) =
+                                inner.run(*sub, st, st, &mut trial, regs, remaining)?
+                            {
                                 if end == pos {
                                     *caps = trial;
                                     found = true;
@@ -1708,10 +1769,11 @@ impl<'r, 't> Matcher<'r, 't> {
                     let inner = Matcher {
                         re: self.re,
                         text,
+                        properties: self.properties,
                         end_anchor: false,
                         forbid: None,
                     };
-                    match inner.run(*sub, pos, pos, caps, regs, steps)? {
+                    match inner.run(*sub, pos, pos, caps, regs, remaining)? {
                         Some(end) => {
                             for (i, old) in snapshot.into_iter().enumerate() {
                                 if caps[i] != old {
@@ -1756,18 +1818,19 @@ impl<'r, 't> Matcher<'r, 't> {
                 continue;
             }
             // Backtrack.
-            loop {
-                match stack.pop() {
-                    None => return Ok(None),
-                    Some(Frame::Alt(p2, q)) => {
+            while let Some(frame) = stack.pop() {
+                spend(remaining)?;
+                match frame {
+                    Frame::Alt(p2, q) => {
                         pc = p2;
                         pos = q;
-                        break;
+                        continue 'program;
                     }
-                    Some(Frame::Cap(s, old)) => caps[s] = old,
-                    Some(Frame::Reg(r, old)) => regs[r] = old,
+                    Frame::Cap(s, old) => caps[s] = old,
+                    Frame::Reg(r, old) => regs[r] = old,
                 }
             }
+            return Ok(None);
         }
     }
 }
