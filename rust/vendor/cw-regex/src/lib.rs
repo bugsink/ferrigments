@@ -1440,6 +1440,7 @@ impl Regex {
         self.exec_with_budget(text, properties, start, true, false, None, remaining)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn exec_with_budget(
         &self,
         text: &[char],
