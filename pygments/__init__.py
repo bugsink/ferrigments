@@ -26,18 +26,26 @@
 """
 from io import StringIO, BytesIO
 
+from pygments._regex_budget import RegexBudget, RegexBudgetExceeded, RegexBudgetUnsupported
+
 __version__ = '2.21.0'
 __docformat__ = 'restructuredtext'
 
-__all__ = ['lex', 'format', 'highlight']
+__all__ = [
+    'lex', 'format', 'highlight', 'RegexBudget', 'RegexBudgetExceeded',
+    'RegexBudgetUnsupported',
+]
 
 
-def lex(code, lexer):
+def lex(code, lexer, *, budget=None):
     """
     Lex `code` with the `lexer` (must be a `Lexer` instance)
-    and return an iterable of tokens. Currently, this only calls
-    `lexer.get_tokens()`.
+    and return an iterable of tokens. An optional `budget` is a
+    `RegexBudget` or an integer number of regex steps.
     """
+    if budget is not None:
+        from pygments._budgeted_lexer import budgeted_tokens
+        return budgeted_tokens(code, lexer, budget)
     try:
         return lexer.get_tokens(code)
     except TypeError:
@@ -74,9 +82,11 @@ def format(tokens, formatter, outfile=None):  # pylint: disable=redefined-builti
         raise
 
 
-def highlight(code, lexer, formatter, outfile=None):
+def highlight(code, lexer, formatter, outfile=None, *, budget=None):
     """
     This is the most high-level highlighting function. It combines `lex` and
-    `format` in one function.
+    `format` in one function. A `budget` limits the matching done by `lex`.
     """
-    return format(lex(code, lexer), formatter, outfile)
+    if budget is None:
+        return format(lex(code, lexer), formatter, outfile)
+    return format(lex(code, lexer, budget=budget), formatter, outfile)
