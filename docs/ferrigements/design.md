@@ -90,7 +90,8 @@ merges and review the rest of the upstream changes normally. CI runs both
 Python test suites, the Rust workspace tests, and lint checks.
 
 To release, update the distribution version in `pyproject.toml`, wait for CI
-on the release commit to pass, and push a matching tag such as
-`v2.21.0.post1`. The tag builds a source distribution and CPython stable-ABI
+on the release commit to pass, and push a matching annotated tag such as
+`v2.21.0.post1` with the release notes. The tag builds a source distribution and CPython stable-ABI
 wheels for Linux (glibc and musl), macOS, and Windows, on x86-64 and ARM64.
 The workflow publishes them on GitHub Releases after all builds pass.
+To start the workflow manually, run Release from `main` with the existing tag.
