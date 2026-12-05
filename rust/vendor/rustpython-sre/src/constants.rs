@@ -11,12 +11,27 @@
  * See the sre.c file for information on usage and redistribution.
  */
 
-use bitflags::bitflags;
+macro_rules! opcodes {
+    ($(#[$attribute:meta])* pub enum $name:ident { $($item:ident = $value:literal,)* }) => {
+        $(#[$attribute])*
+        pub enum $name { $($item = $value,)* }
 
-pub const SRE_MAGIC: usize = 20230612;
+        impl TryFrom<u32> for $name {
+            type Error = u32;
 
+            fn try_from(value: u32) -> Result<Self, Self::Error> {
+                match value {
+                    $($value => Ok(Self::$item),)*
+                    _ => Err(value),
+                }
+            }
+        }
+    };
+}
+
+opcodes! {
 #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
-#[derive(num_enum::TryFromPrimitive, Copy, Clone, Debug, PartialEq, Eq)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 #[repr(u32)]
 pub enum SreOpcode {
     FAILURE = 0,
@@ -63,9 +78,11 @@ pub enum SreOpcode {
     NOT_LITERAL_UNI_IGNORE = 41,
     RANGE_UNI_IGNORE = 42,
 }
+}
 
+opcodes! {
 #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
-#[derive(num_enum::TryFromPrimitive, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u32)]
 pub enum SreAtCode {
     BEGINNING = 0,
@@ -81,9 +98,11 @@ pub enum SreAtCode {
     UNI_BOUNDARY = 10,
     UNI_NON_BOUNDARY = 11,
 }
+}
 
+opcodes! {
 #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
-#[derive(num_enum::TryFromPrimitive, Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug)]
 #[repr(u32)]
 pub enum SreCatCode {
     DIGIT = 0,
@@ -105,26 +124,4 @@ pub enum SreCatCode {
     UNI_LINEBREAK = 16,
     UNI_NOT_LINEBREAK = 17,
 }
-
-bitflags! {
-#[derive(Debug, PartialEq, Eq, Clone, Copy)]
-    pub struct SreFlag: u16 {
-        const IGNORECASE = 2;
-        const LOCALE = 4;
-        const MULTILINE = 8;
-        const DOTALL = 16;
-        const UNICODE = 32;
-        const VERBOSE = 64;
-        const DEBUG = 128;
-        const ASCII = 256;
-    }
-}
-
-bitflags! {
-    #[derive(Clone, Copy)]
-    pub struct SreInfo: u32 {
-        const PREFIX = 1;
-        const LITERAL = 2;
-        const CHARSET = 4;
-    }
 }

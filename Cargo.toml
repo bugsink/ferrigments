@@ -1,18 +1,18 @@
 [package]
-name = "ferrigements"
+name = "ferrigments"
 version = "2.21.0"
 edition = "2021"
 rust-version = "1.85"
 license = "BSD-2-Clause"
 
 [lib]
-name = "_ferrigements"
+name = "_ferrigments"
 path = "rust/src/lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]
-cw-regex = { path = "rust/vendor/cw-regex" }
+ferrigments-sre = { path = "rust/vendor/rustpython-sre" }
 pyo3 = { version = "=0.30.1", features = ["abi3-py311", "extension-module"] }
 
 [workspace]
-members = ["rust/vendor/cw-regex"]
+members = ["rust/vendor/rustpython-sre"]

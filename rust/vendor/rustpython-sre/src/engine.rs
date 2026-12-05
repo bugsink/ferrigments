@@ -1,35 +1,33 @@
 // good luck to those that follow; here be dragons
 
 use crate::string::{
-    is_digit, is_linebreak, is_loc_word, is_space, is_uni_digit, is_uni_linebreak, is_uni_space,
-    is_uni_word, is_word, lower_ascii, lower_locate, lower_unicode, upper_locate, upper_unicode,
+    is_digit, is_linebreak, is_loc_word, is_space, is_uni_linebreak, is_word, lower_ascii,
+    lower_locate, upper_locate,
 };
 
-use super::{MAXREPEAT, SreAtCode, SreCatCode, SreInfo, SreOpcode, StrDrive, StringCursor};
-use alloc::{vec, vec::Vec};
-use core::{convert::TryFrom, ptr::null};
-use optional::Optioned;
+use super::{SreAtCode, SreCatCode, SreOpcode, StringCursor, Subject, MAXREPEAT};
 
 #[derive(Debug, Clone, Copy)]
-pub struct Request<'a, S> {
-    pub string: S,
+pub struct Request<'a> {
+    pub string: Subject<'a>,
     pub start: usize,
     pub end: usize,
     pub pattern_codes: &'a [u32],
     pub match_all: bool,
     pub must_advance: bool,
+    pub empty_is_non_boundary: bool,
 }
 
-impl<'a, S: StrDrive> Request<'a, S> {
+impl<'a> Request<'a> {
     pub fn new(
-        string: S,
+        string: Subject<'a>,
         start: usize,
         end: usize,
         pattern_codes: &'a [u32],
         match_all: bool,
     ) -> Self {
         let end = core::cmp::min(end, string.count());
-        let start = core::cmp::min(start, end);
+        let start = core::cmp::min(start, string.count());
 
         Self {
             string,
@@ -38,6 +36,7 @@ impl<'a, S: StrDrive> Request<'a, S> {
             pattern_codes,
             match_all,
             must_advance: false,
+            empty_is_non_boundary: true,
         }
     }
 }
@@ -45,8 +44,8 @@ impl<'a, S: StrDrive> Request<'a, S> {
 #[derive(Debug)]
 pub struct Marks {
     last_index: isize,
-    marks: Vec<Optioned<usize>>,
-    marks_stack: Vec<(Vec<Optioned<usize>>, isize)>,
+    marks: Vec<Option<usize>>,
+    marks_stack: Vec<(Vec<Option<usize>>, isize)>,
 }
 
 impl Default for Marks {
@@ -61,12 +60,12 @@ impl Default for Marks {
 
 impl Marks {
     #[must_use]
-    pub fn get(&self, group_index: usize) -> (Optioned<usize>, Optioned<usize>) {
+    pub fn get(&self, group_index: usize) -> (Option<usize>, Option<usize>) {
         let marks_index = 2 * group_index;
         if marks_index + 1 < self.marks.len() {
             (self.marks[marks_index], self.marks[marks_index + 1])
         } else {
-            (Optioned::none(), Optioned::none())
+            (None, None)
         }
     }
 
@@ -76,7 +75,7 @@ impl Marks {
     }
 
     #[must_use]
-    pub fn raw(&self) -> &[Optioned<usize>] {
+    pub fn raw(&self) -> &[Option<usize>] {
         self.marks.as_slice()
     }
 
@@ -85,9 +84,9 @@ impl Marks {
             self.last_index = mark_nr as isize / 2 + 1;
         }
         if mark_nr >= self.marks.len() {
-            self.marks.resize(mark_nr + 1, Optioned::none());
+            self.marks.resize(mark_nr + 1, None);
         }
-        self.marks[mark_nr] = Optioned::some(position);
+        self.marks[mark_nr] = Some(position);
     }
 
     fn push(&mut self) {
@@ -136,19 +135,36 @@ impl Marks {
 pub struct State {
     pub start: usize,
     pub marks: Marks,
-    pub cursor: StringCursor,
+    cursor: StringCursor,
+    pub remaining: u64,
+    pub exhausted: bool,
     repeat_stack: Vec<RepeatContext>,
 }
 
 impl State {
-    pub fn reset<S: StrDrive>(&mut self, req: &Request<'_, S>, start: usize) {
+    pub fn end(&self) -> usize {
+        self.cursor.position
+    }
+
+    fn charge(&mut self, amount: u64) -> bool {
+        if let Some(remaining) = self.remaining.checked_sub(amount) {
+            self.remaining = remaining;
+        } else {
+            self.remaining = 0;
+            self.exhausted = true;
+            return false;
+        }
+        true
+    }
+
+    pub fn reset(&mut self, req: &Request<'_>, start: usize) {
         self.marks.clear();
         self.repeat_stack.clear();
         self.start = start;
         req.string.adjust_cursor(&mut self.cursor, start);
     }
 
-    pub fn py_match<S: StrDrive>(&mut self, req: &Request<'_, S>) -> bool {
+    pub fn py_match(&mut self, req: &Request<'_>) -> bool {
         self.start = req.start;
         req.string.adjust_cursor(&mut self.cursor, self.start);
 
@@ -164,115 +180,33 @@ impl State {
         _match(req, self, ctx)
     }
 
-    pub fn search<S: StrDrive>(&mut self, mut req: Request<'_, S>) -> bool {
-        self.start = req.start;
-        req.string.adjust_cursor(&mut self.cursor, self.start);
-
+    pub fn search(&mut self, mut req: Request<'_>) -> bool {
         if req.start > req.end {
             return false;
         }
-
-        let mut end = req.end;
-
-        let mut ctx = MatchContext {
-            cursor: self.cursor,
-            code_position: 0,
-            toplevel: true,
-            jump: Jump::OpCode,
-            repeat_ctx_id: usize::MAX,
-            count: -1,
-            marks_stack_base: usize::MAX,
-        };
-
-        if ctx.peek_code(&req, 0) == SreOpcode::INFO as u32 {
-            /* optimization info block */
-            /* <INFO> <1=skip> <2=flags> <3=min> <4=max> <5=prefix info>  */
-            let min = ctx.peek_code(&req, 3) as usize;
-
-            if ctx.remaining_chars(&req) < min {
+        let mut last_position = req.end;
+        if req.pattern_codes[0] == SreOpcode::INFO as u32 {
+            let minimum_width = req.pattern_codes[3] as usize;
+            if minimum_width > req.end - req.start {
                 return false;
             }
-
-            if min > 1 {
-                /* adjust end point (but make sure we leave at least one
-                character in there, so literal search will work) */
-                // no overflow can happen as remaining chars >= min
-                end -= min - 1;
-
-                // adjust ctx position
-                if end < ctx.cursor.position {
-                    let skip = end - self.cursor.position;
-                    S::skip(&mut self.cursor, skip);
-                }
-            }
-
-            let flags = SreInfo::from_bits_truncate(ctx.peek_code(&req, 2));
-
-            if flags.contains(SreInfo::PREFIX) {
-                if flags.contains(SreInfo::LITERAL) {
-                    return search_info_literal::<true, S>(&mut req, self, ctx);
-                }
-                return search_info_literal::<false, S>(&mut req, self, ctx);
-            } else if flags.contains(SreInfo::CHARSET) {
-                return search_info_charset(&mut req, self, ctx);
-            }
-            // fallback to general search
-            // skip OP INFO
-            ctx.skip_code_from(&req, 1);
+            last_position -= minimum_width;
         }
 
-        if _match(&req, self, ctx) {
-            return true;
-        }
-
-        if ctx.try_peek_code_as::<SreOpcode, _>(&req, 0).unwrap() == SreOpcode::AT
-            && (ctx.try_peek_code_as::<SreAtCode, _>(&req, 1).unwrap() == SreAtCode::BEGINNING
-                || ctx.try_peek_code_as::<SreAtCode, _>(&req, 1).unwrap()
-                    == SreAtCode::BEGINNING_STRING)
-        {
-            self.cursor.position = req.end;
-            self.cursor.ptr = null();
-            // self.reset(&req, req.end);
-            return false;
-        }
-
-        req.must_advance = false;
-        ctx.toplevel = false;
-        while req.start < end {
-            req.start += 1;
+        // Try candidate offsets in order, spending from the same VM balance.
+        // The compiler's minimum width remains useful without a separate
+        // prefix/charset scanner.
+        loop {
             self.reset(&req, req.start);
-            ctx.cursor = self.cursor;
-
-            if _match(&req, self, ctx) {
+            if self.py_match(&req) {
                 return true;
             }
+            if self.exhausted || req.start == last_position {
+                return false;
+            }
+            req.start += 1;
+            req.must_advance = false;
         }
-        false
-    }
-}
-
-pub struct SearchIter<'a, S: StrDrive> {
-    pub req: Request<'a, S>,
-    pub state: State,
-}
-
-impl<S: StrDrive> Iterator for SearchIter<'_, S> {
-    type Item = ();
-
-    fn next(&mut self) -> Option<Self::Item> {
-        if self.req.start > self.req.end {
-            return None;
-        }
-
-        self.state.reset(&self.req, self.req.start);
-        if !self.state.search(self.req) {
-            return None;
-        }
-
-        self.req.must_advance = self.state.cursor.position == self.state.start;
-        self.req.start = self.state.cursor.position;
-
-        Some(())
     }
 }
 
@@ -299,7 +233,7 @@ enum Jump {
     PossessiveRepeat4,
 }
 
-fn _match<S: StrDrive>(req: &Request<'_, S>, state: &mut State, mut ctx: MatchContext) -> bool {
+fn _match(req: &Request<'_>, state: &mut State, mut ctx: MatchContext) -> bool {
     let mut context_stack = vec![];
     let mut popped_result = false;
 
@@ -310,6 +244,9 @@ fn _match<S: StrDrive>(req: &Request<'_, S>, state: &mut State, mut ctx: MatchCo
     'coro: loop {
         popped_result = 'result: loop {
             let yielded = 'context: loop {
+                if !state.charge(1) {
+                    return false;
+                }
                 match ctx.jump {
                     Jump::OpCode => {}
                     Jump::Assert1 => {
@@ -368,7 +305,6 @@ fn _match<S: StrDrive>(req: &Request<'_, S>, state: &mut State, mut ctx: MatchCo
                         }
 
                         state.marks.pop();
-                        repeat_ctx.count -= 1;
                         state.cursor = ctx.cursor;
 
                         /* cannot match more repeated items here.  make sure the
@@ -379,6 +315,7 @@ fn _match<S: StrDrive>(req: &Request<'_, S>, state: &mut State, mut ctx: MatchCo
                     }
                     Jump::MaxUntil3 => {
                         if !popped_result {
+                            state.repeat_stack[ctx.repeat_ctx_id].count -= 1;
                             state.cursor = ctx.cursor;
                         }
                         break 'result popped_result;
@@ -414,12 +351,15 @@ fn _match<S: StrDrive>(req: &Request<'_, S>, state: &mut State, mut ctx: MatchCo
                             // Special case: Tail starts with a literal. Skip positions where
                             // the rest of the pattern cannot possibly match.
                             let c = ctx.peek_code(req, ctx.peek_code(req, 1) as usize + 2);
-                            while ctx.at_end(req) || ctx.peek_char::<S>() != c {
+                            while ctx.at_end(req) || ctx.peek_char(req) != c {
+                                if !state.charge(1) {
+                                    return false;
+                                }
                                 if ctx.count <= min_count {
                                     state.marks.pop_discard();
                                     break 'result false;
                                 }
-                                ctx.back_advance_char::<S>();
+                                ctx.back_advance_char();
                                 ctx.count -= 1;
                             }
                         }
@@ -439,7 +379,7 @@ fn _match<S: StrDrive>(req: &Request<'_, S>, state: &mut State, mut ctx: MatchCo
                             break 'result false;
                         }
 
-                        ctx.back_advance_char::<S>();
+                        ctx.back_advance_char();
                         ctx.count -= 1;
 
                         state.marks.pop_keep();
@@ -464,12 +404,16 @@ fn _match<S: StrDrive>(req: &Request<'_, S>, state: &mut State, mut ctx: MatchCo
 
                         let mut count_ctx = ctx;
                         count_ctx.skip_code(4);
-                        if _count(req, state, &mut count_ctx, 1) == 0 {
+                        let count = _count(req, state, &mut count_ctx, 1);
+                        if state.exhausted {
+                            return false;
+                        }
+                        if count == 0 {
                             state.marks.pop_discard();
                             break 'result false;
                         }
 
-                        ctx.advance_char::<S>();
+                        ctx.advance_char();
                         ctx.count += 1;
                         state.marks.pop_keep();
                         ctx.jump = Jump::MinRepeatOne1;
@@ -540,41 +484,43 @@ fn _match<S: StrDrive>(req: &Request<'_, S>, state: &mut State, mut ctx: MatchCo
                 ctx.jump = Jump::OpCode;
 
                 loop {
+                    if !state.charge(1) {
+                        return false;
+                    }
                     macro_rules! general_op_literal {
                         ($f:expr) => {{
                             #[allow(clippy::redundant_closure_call)]
-                            if ctx.at_end(req) || !$f(ctx.peek_code(req, 1), ctx.peek_char::<S>()) {
+                            if ctx.at_end(req) || !$f(ctx.peek_code(req, 1), ctx.peek_char(req)) {
                                 break 'result false;
                             }
                             ctx.skip_code(2);
-                            ctx.advance_char::<S>();
+                            ctx.advance_char();
                         }};
                     }
 
                     macro_rules! general_op_in {
                         ($f:expr) => {{
                             #[allow(clippy::redundant_closure_call)]
-                            if ctx.at_end(req) || !$f(&ctx.pattern(req)[2..], ctx.peek_char::<S>())
+                            if ctx.at_end(req)
+                                || !$f(state, &ctx.pattern(req)[2..], ctx.peek_char(req))
                             {
                                 break 'result false;
                             }
                             ctx.skip_code_from(req, 1);
-                            ctx.advance_char::<S>();
+                            ctx.advance_char();
                         }};
                     }
 
                     macro_rules! general_op_groupref {
                         ($f:expr) => {{
-                            let (group_start, group_end) =
-                                state.marks.get(ctx.peek_code(req, 1) as usize);
-                            let (group_start, group_end) = if group_start.is_some()
-                                && group_end.is_some()
-                                && group_start.unpack() <= group_end.unpack()
-                            {
-                                (group_start.unpack(), group_end.unpack())
-                            } else {
+                            let (Some(group_start), Some(group_end)) =
+                                state.marks.get(ctx.peek_code(req, 1) as usize)
+                            else {
                                 break 'result false;
                             };
+                            if group_start > group_end {
+                                break 'result false;
+                            }
 
                             let mut g_ctx = MatchContext {
                                 cursor: req.string.create_cursor(group_start),
@@ -586,14 +532,17 @@ fn _match<S: StrDrive>(req: &Request<'_, S>, state: &mut State, mut ctx: MatchCo
                             // the characters being compared, so its own cursor
                             // is the loop bound.
                             while g_ctx.cursor.position < group_end {
+                                if !state.charge(1) {
+                                    return false;
+                                }
                                 #[allow(clippy::redundant_closure_call)]
                                 if ctx.at_end(req)
-                                    || $f(ctx.peek_char::<S>()) != $f(g_ctx.peek_char::<S>())
+                                    || $f(ctx.peek_char(req)) != $f(g_ctx.peek_char(req))
                                 {
                                     break 'result false;
                                 }
-                                ctx.advance_char::<S>();
-                                g_ctx.advance_char::<S>();
+                                ctx.advance_char();
+                                g_ctx.advance_char();
                             }
 
                             ctx.skip_code(2);
@@ -620,14 +569,14 @@ fn _match<S: StrDrive>(req: &Request<'_, S>, state: &mut State, mut ctx: MatchCo
                                 break 'result false;
                             }
                             ctx.skip_code(1);
-                            ctx.advance_char::<S>();
+                            ctx.advance_char();
                         }
                         SreOpcode::ANY_ALL => {
                             if ctx.at_end(req) {
                                 break 'result false;
                             }
                             ctx.skip_code(1);
-                            ctx.advance_char::<S>();
+                            ctx.advance_char();
                         }
                         /* <ASSERT> <skip> <back> <pattern> */
                         SreOpcode::ASSERT => {
@@ -638,7 +587,7 @@ fn _match<S: StrDrive>(req: &Request<'_, S>, state: &mut State, mut ctx: MatchCo
 
                             let mut next_ctx = ctx.next_offset(3, Jump::Assert1);
                             next_ctx.toplevel = false;
-                            next_ctx.back_skip_char::<S>(back);
+                            next_ctx.back_skip_char(back);
                             state.cursor = next_ctx.cursor;
                             break 'context next_ctx;
                         }
@@ -653,7 +602,7 @@ fn _match<S: StrDrive>(req: &Request<'_, S>, state: &mut State, mut ctx: MatchCo
 
                             let mut next_ctx = ctx.next_offset(3, Jump::AssertNot1);
                             next_ctx.toplevel = false;
-                            next_ctx.back_skip_char::<S>(back);
+                            next_ctx.back_skip_char(back);
                             state.cursor = next_ctx.cursor;
                             break 'context next_ctx;
                         }
@@ -674,20 +623,38 @@ fn _match<S: StrDrive>(req: &Request<'_, S>, state: &mut State, mut ctx: MatchCo
                         }
                         SreOpcode::CATEGORY => {
                             let cat_code = SreCatCode::try_from(ctx.peek_code(req, 1)).unwrap();
-                            if ctx.at_end(req) || !category(cat_code, ctx.peek_char::<S>()) {
+                            if ctx.at_end(req)
+                                || !category(req.string, cat_code, ctx.peek_char(req))
+                            {
                                 break 'result false;
                             }
                             ctx.skip_code(2);
-                            ctx.advance_char::<S>();
+                            ctx.advance_char();
                         }
-                        SreOpcode::IN => general_op_in!(charset),
+                        SreOpcode::IN => {
+                            general_op_in!(|state, set, c| charset(state, req.string, set, c))
+                        }
                         SreOpcode::IN_IGNORE => {
-                            general_op_in!(|set, c| charset(set, lower_ascii(c)))
+                            general_op_in!(|state, set, c| charset(
+                                state,
+                                req.string,
+                                set,
+                                lower_ascii(c)
+                            ))
                         }
                         SreOpcode::IN_UNI_IGNORE => {
-                            general_op_in!(|set, c| charset(set, lower_unicode(c)))
+                            general_op_in!(|state, set, c| charset(
+                                state,
+                                req.string,
+                                set,
+                                req.string.lower(c)
+                            ))
                         }
-                        SreOpcode::IN_LOC_IGNORE => general_op_in!(charset_loc_ignore),
+                        SreOpcode::IN_LOC_IGNORE => {
+                            general_op_in!(|state, set, c| charset_loc_ignore(
+                                state, req.string, set, c
+                            ))
+                        }
                         SreOpcode::MARK => {
                             state
                                 .marks
@@ -744,7 +711,7 @@ fn _match<S: StrDrive>(req: &Request<'_, S>, state: &mut State, mut ctx: MatchCo
                             break 'context next_ctx;
                         }
                         SreOpcode::MIN_UNTIL => {
-                            let repeat_ctx = state.repeat_stack.last_mut().unwrap();
+                            let repeat_ctx = &mut state.repeat_stack[ctx.repeat_ctx_id];
                             state.cursor = ctx.cursor;
                             repeat_ctx.count += 1;
 
@@ -774,6 +741,9 @@ fn _match<S: StrDrive>(req: &Request<'_, S>, state: &mut State, mut ctx: MatchCo
                             let mut count_ctx = ctx;
                             count_ctx.skip_code(4);
                             let count = _count(req, state, &mut count_ctx, max_count);
+                            if state.exhausted {
+                                return false;
+                            }
                             if count < min_count {
                                 break 'result false;
                             }
@@ -805,6 +775,9 @@ fn _match<S: StrDrive>(req: &Request<'_, S>, state: &mut State, mut ctx: MatchCo
                                 let mut count_ctx = ctx;
                                 count_ctx.skip_code(4);
                                 let count = _count(req, state, &mut count_ctx, min_count);
+                                if state.exhausted {
+                                    return false;
+                                }
                                 if count < min_count {
                                     break 'result false;
                                 }
@@ -832,10 +805,10 @@ fn _match<S: StrDrive>(req: &Request<'_, S>, state: &mut State, mut ctx: MatchCo
                             general_op_literal!(|code, c| code != lower_ascii(c))
                         }
                         SreOpcode::LITERAL_UNI_IGNORE => {
-                            general_op_literal!(|code, c| code == lower_unicode(c))
+                            general_op_literal!(|code, c| code == req.string.lower(c))
                         }
                         SreOpcode::NOT_LITERAL_UNI_IGNORE => {
-                            general_op_literal!(|code, c| code != lower_unicode(c))
+                            general_op_literal!(|code, c| code != req.string.lower(c))
                         }
                         SreOpcode::LITERAL_LOC_IGNORE => general_op_literal!(char_loc_ignore),
                         SreOpcode::NOT_LITERAL_LOC_IGNORE => {
@@ -844,13 +817,15 @@ fn _match<S: StrDrive>(req: &Request<'_, S>, state: &mut State, mut ctx: MatchCo
                         SreOpcode::GROUPREF => general_op_groupref!(|x| x),
                         SreOpcode::GROUPREF_IGNORE => general_op_groupref!(lower_ascii),
                         SreOpcode::GROUPREF_LOC_IGNORE => general_op_groupref!(lower_locate),
-                        SreOpcode::GROUPREF_UNI_IGNORE => general_op_groupref!(lower_unicode),
+                        SreOpcode::GROUPREF_UNI_IGNORE => {
+                            general_op_groupref!(|c| req.string.lower(c))
+                        }
                         SreOpcode::GROUPREF_EXISTS => {
                             let (group_start, group_end) =
                                 state.marks.get(ctx.peek_code(req, 1) as usize);
                             if group_start.is_some()
                                 && group_end.is_some()
-                                && group_start.unpack() <= group_end.unpack()
+                                && group_start.unwrap() <= group_end.unwrap()
                             {
                                 ctx.skip_code(3);
                             } else {
@@ -884,6 +859,9 @@ fn _match<S: StrDrive>(req: &Request<'_, S>, state: &mut State, mut ctx: MatchCo
                             let mut count_ctx = ctx;
                             count_ctx.skip_code(4);
                             let count = _count(req, state, &mut count_ctx, max_count);
+                            if state.exhausted {
+                                return false;
+                            }
                             if count < min_count {
                                 break 'result false;
                             }
@@ -914,154 +892,6 @@ fn _match<S: StrDrive>(req: &Request<'_, S>, state: &mut State, mut ctx: MatchCo
     popped_result
 }
 
-fn search_info_literal<const LITERAL: bool, S: StrDrive>(
-    req: &mut Request<'_, S>,
-    state: &mut State,
-    mut ctx: MatchContext,
-) -> bool {
-    /* pattern starts with a known prefix */
-    /* <length> <skip> <prefix data> <overlap data> */
-    let len = ctx.peek_code(req, 5) as usize;
-    let skip = ctx.peek_code(req, 6) as usize;
-    let prefix = &ctx.pattern(req)[7..7 + len];
-    let overlap = &ctx.pattern(req)[7 + len - 1..7 + len * 2];
-
-    // code_position ready for tail match
-    ctx.skip_code_from(req, 1);
-    ctx.skip_code(2 * skip);
-
-    req.must_advance = false;
-
-    if len == 1 {
-        // pattern starts with a literal character
-        let c = prefix[0];
-
-        while !ctx.at_end(req) {
-            // find the next matched literal
-            while ctx.peek_char::<S>() != c {
-                ctx.advance_char::<S>();
-                if ctx.at_end(req) {
-                    return false;
-                }
-            }
-
-            req.start = ctx.cursor.position;
-            state.start = req.start;
-            state.cursor = ctx.cursor;
-            S::skip(&mut state.cursor, skip);
-
-            // literal only
-            if LITERAL {
-                return true;
-            }
-
-            let mut next_ctx = ctx;
-            next_ctx.skip_char::<S>(skip);
-
-            if _match(req, state, next_ctx) {
-                return true;
-            }
-
-            ctx.advance_char::<S>();
-            state.marks.clear();
-        }
-    } else {
-        while !ctx.at_end(req) {
-            let c = prefix[0];
-            while ctx.peek_char::<S>() != c {
-                ctx.advance_char::<S>();
-                if ctx.at_end(req) {
-                    return false;
-                }
-            }
-            ctx.advance_char::<S>();
-            if ctx.at_end(req) {
-                return false;
-            }
-
-            let mut i = 1;
-            loop {
-                if ctx.peek_char::<S>() == prefix[i] {
-                    i += 1;
-                    if i != len {
-                        ctx.advance_char::<S>();
-                        if ctx.at_end(req) {
-                            return false;
-                        }
-                        continue;
-                    }
-
-                    req.start = ctx.cursor.position - (len - 1);
-                    state.reset(req, req.start);
-                    S::skip(&mut state.cursor, skip);
-                    // state.start = req.start;
-                    // state.cursor = req.string.create_cursor(req.start + skip);
-
-                    // literal only
-                    if LITERAL {
-                        return true;
-                    }
-
-                    // `state.cursor` is `req.start + skip`, the position the
-                    // tail match resumes from; advancing past the prefix
-                    // instead would resume at `req.start + len` and only
-                    // agree when the prefix ends at the skip boundary.
-                    let mut next_ctx = ctx;
-                    next_ctx.cursor = state.cursor;
-
-                    if _match(req, state, next_ctx) {
-                        return true;
-                    }
-
-                    ctx.advance_char::<S>();
-                    if ctx.at_end(req) {
-                        return false;
-                    }
-                    state.marks.clear();
-                }
-
-                i = overlap[i] as usize;
-                if i == 0 {
-                    break;
-                }
-            }
-        }
-    }
-    false
-}
-
-fn search_info_charset<S: StrDrive>(
-    req: &mut Request<'_, S>,
-    state: &mut State,
-    mut ctx: MatchContext,
-) -> bool {
-    let set = &ctx.pattern(req)[5..];
-
-    ctx.skip_code_from(req, 1);
-
-    req.must_advance = false;
-
-    loop {
-        while !ctx.at_end(req) && !charset(set, ctx.peek_char::<S>()) {
-            ctx.advance_char::<S>();
-        }
-        if ctx.at_end(req) {
-            return false;
-        }
-
-        req.start = ctx.cursor.position;
-        state.start = ctx.cursor.position;
-        state.cursor = ctx.cursor;
-
-        if _match(req, state, ctx) {
-            return true;
-        }
-
-        ctx.advance_char::<S>();
-        state.marks.clear();
-    }
-}
-
 #[derive(Debug, Clone, Copy)]
 struct RepeatContext {
     count: isize,
@@ -1084,58 +914,51 @@ struct MatchContext {
 }
 
 impl MatchContext {
-    fn pattern<'a, S>(&self, req: &Request<'a, S>) -> &'a [u32] {
+    fn pattern<'a>(&self, req: &Request<'a>) -> &'a [u32] {
         &req.pattern_codes[self.code_position..]
     }
 
-    const fn remaining_codes<S>(&self, req: &Request<'_, S>) -> usize {
+    const fn remaining_codes(&self, req: &Request<'_>) -> usize {
         req.pattern_codes.len() - self.code_position
     }
 
-    const fn remaining_chars<S>(&self, req: &Request<'_, S>) -> usize {
-        req.end - self.cursor.position
+    const fn remaining_chars(&self, req: &Request<'_>) -> usize {
+        req.end.saturating_sub(self.cursor.position)
     }
 
-    fn peek_char<S: StrDrive>(&self) -> u32 {
-        S::peek(&self.cursor)
+    fn peek_char(&self, req: &Request<'_>) -> u32 {
+        req.string.codepoints[self.cursor.position]
     }
 
-    fn skip_char<S: StrDrive>(&mut self, skip: usize) {
-        S::skip(&mut self.cursor, skip);
+    fn skip_char(&mut self, skip: usize) {
+        self.cursor.position += skip;
     }
 
-    fn advance_char<S: StrDrive>(&mut self) -> u32 {
-        S::advance(&mut self.cursor)
+    fn advance_char(&mut self) {
+        self.skip_char(1);
     }
 
-    fn back_peek_char<S: StrDrive>(&self) -> u32 {
-        S::back_peek(&self.cursor)
+    fn back_peek_char(&self, req: &Request<'_>) -> u32 {
+        req.string.codepoints[self.cursor.position - 1]
     }
 
-    fn back_skip_char<S: StrDrive>(&mut self, skip: usize) {
-        S::back_skip(&mut self.cursor, skip);
+    fn back_skip_char(&mut self, skip: usize) {
+        self.cursor.position -= skip;
     }
 
-    fn back_advance_char<S: StrDrive>(&mut self) -> u32 {
-        S::back_advance(&mut self.cursor)
+    fn back_advance_char(&mut self) {
+        self.back_skip_char(1);
     }
 
-    fn peek_code<S>(&self, req: &Request<'_, S>, peek: usize) -> u32 {
+    fn peek_code(&self, req: &Request<'_>, peek: usize) -> u32 {
         req.pattern_codes[self.code_position + peek]
-    }
-
-    fn try_peek_code_as<T, S>(&self, req: &Request<'_, S>, peek: usize) -> Result<T, T::Error>
-    where
-        T: TryFrom<u32>,
-    {
-        self.peek_code(req, peek).try_into()
     }
 
     const fn skip_code(&mut self, skip: usize) {
         self.code_position += skip;
     }
 
-    fn skip_code_from<S>(&mut self, req: &Request<'_, S>, peek: usize) {
+    fn skip_code_from(&mut self, req: &Request<'_>, peek: usize) {
         self.skip_code(self.peek_code(req, peek) as usize + 1);
     }
 
@@ -1144,47 +967,43 @@ impl MatchContext {
         self.cursor.position == 0
     }
 
-    const fn at_end<S>(&self, req: &Request<'_, S>) -> bool {
-        self.cursor.position == req.end
+    const fn at_end(&self, req: &Request<'_>) -> bool {
+        self.cursor.position >= req.end
     }
 
-    fn at_linebreak<S: StrDrive>(&self, req: &Request<'_, S>) -> bool {
-        !self.at_end(req) && is_linebreak(self.peek_char::<S>())
+    fn at_linebreak(&self, req: &Request<'_>) -> bool {
+        !self.at_end(req) && is_linebreak(self.peek_char(req))
     }
 
-    fn at_boundary<S: StrDrive, F: FnMut(u32) -> bool>(
-        &self,
-        req: &Request<'_, S>,
-        mut word_checker: F,
-    ) -> bool {
+    fn at_boundary<F: FnMut(u32) -> bool>(&self, req: &Request<'_>, mut word_checker: F) -> bool {
         if self.at_beginning() && self.at_end(req) {
             return false;
         }
-        let that = !self.at_beginning() && word_checker(self.back_peek_char::<S>());
-        let this = !self.at_end(req) && word_checker(self.peek_char::<S>());
+        let that = !self.at_beginning() && word_checker(self.back_peek_char(req));
+        let this = !self.at_end(req) && word_checker(self.peek_char(req));
         this != that
     }
 
-    fn at_non_boundary<S: StrDrive, F: FnMut(u32) -> bool>(
+    fn at_non_boundary<F: FnMut(u32) -> bool>(
         &self,
-        req: &Request<'_, S>,
+        req: &Request<'_>,
         mut word_checker: F,
     ) -> bool {
         if self.at_beginning() && self.at_end(req) {
             // Python 3.14 changed `\B` to match an empty input.  Keep the
             // boundary predicate false there, but its negation true.
-            return true;
+            return req.empty_is_non_boundary;
         }
-        let that = !self.at_beginning() && word_checker(self.back_peek_char::<S>());
-        let this = !self.at_end(req) && word_checker(self.peek_char::<S>());
+        let that = !self.at_beginning() && word_checker(self.back_peek_char(req));
+        let this = !self.at_end(req) && word_checker(self.peek_char(req));
         this == that
     }
 
-    const fn can_success<S>(&self, req: &Request<'_, S>) -> bool {
+    const fn can_success(&self, req: &Request<'_>) -> bool {
         if !self.toplevel {
             return true;
         }
-        if req.match_all && !self.at_end(req) {
+        if req.match_all && self.cursor.position != req.end {
             return false;
         }
         if req.must_advance && self.cursor.position == req.start {
@@ -1194,7 +1013,7 @@ impl MatchContext {
     }
 
     #[must_use]
-    fn next_peek_from<S>(&mut self, peek: usize, req: &Request<'_, S>, jump: Jump) -> Self {
+    fn next_peek_from(&mut self, peek: usize, req: &Request<'_>, jump: Jump) -> Self {
         self.next_offset(self.peek_code(req, peek) as usize + 1, jump)
     }
 
@@ -1215,10 +1034,10 @@ impl MatchContext {
     }
 }
 
-fn at<S: StrDrive>(req: &Request<'_, S>, ctx: &MatchContext, at_code: SreAtCode) -> bool {
+fn at(req: &Request<'_>, ctx: &MatchContext, at_code: SreAtCode) -> bool {
     match at_code {
         SreAtCode::BEGINNING | SreAtCode::BEGINNING_STRING => ctx.at_beginning(),
-        SreAtCode::BEGINNING_LINE => ctx.at_beginning() || is_linebreak(ctx.back_peek_char::<S>()),
+        SreAtCode::BEGINNING_LINE => ctx.at_beginning() || is_linebreak(ctx.back_peek_char(req)),
         SreAtCode::BOUNDARY => ctx.at_boundary(req, is_word),
         SreAtCode::NON_BOUNDARY => ctx.at_non_boundary(req, is_word),
         SreAtCode::END => {
@@ -1228,8 +1047,8 @@ fn at<S: StrDrive>(req: &Request<'_, S>, ctx: &MatchContext, at_code: SreAtCode)
         SreAtCode::END_STRING => ctx.at_end(req),
         SreAtCode::LOC_BOUNDARY => ctx.at_boundary(req, is_loc_word),
         SreAtCode::LOC_NON_BOUNDARY => ctx.at_non_boundary(req, is_loc_word),
-        SreAtCode::UNI_BOUNDARY => ctx.at_boundary(req, is_uni_word),
-        SreAtCode::UNI_NON_BOUNDARY => ctx.at_non_boundary(req, is_uni_word),
+        SreAtCode::UNI_BOUNDARY => ctx.at_boundary(req, |c| req.string.is_word(c)),
+        SreAtCode::UNI_NON_BOUNDARY => ctx.at_non_boundary(req, |c| req.string.is_word(c)),
     }
 }
 
@@ -1237,16 +1056,16 @@ fn char_loc_ignore(code: u32, c: u32) -> bool {
     code == c || code == lower_locate(c) || code == upper_locate(c)
 }
 
-fn charset_loc_ignore(set: &[u32], c: u32) -> bool {
+fn charset_loc_ignore(state: &mut State, subject: Subject<'_>, set: &[u32], c: u32) -> bool {
     let lo = lower_locate(c);
-    if charset(set, c) {
+    if charset(state, subject, set, c) {
         return true;
     }
     let up = upper_locate(c);
-    up != lo && charset(set, up)
+    up != lo && charset(state, subject, set, up)
 }
 
-fn category(cat_code: SreCatCode, c: u32) -> bool {
+fn category(subject: Subject<'_>, cat_code: SreCatCode, c: u32) -> bool {
     match cat_code {
         SreCatCode::DIGIT => is_digit(c),
         SreCatCode::NOT_DIGIT => !is_digit(c),
@@ -1258,22 +1077,25 @@ fn category(cat_code: SreCatCode, c: u32) -> bool {
         SreCatCode::NOT_LINEBREAK => !is_linebreak(c),
         SreCatCode::LOC_WORD => is_loc_word(c),
         SreCatCode::LOC_NOT_WORD => !is_loc_word(c),
-        SreCatCode::UNI_DIGIT => is_uni_digit(c),
-        SreCatCode::UNI_NOT_DIGIT => !is_uni_digit(c),
-        SreCatCode::UNI_SPACE => is_uni_space(c),
-        SreCatCode::UNI_NOT_SPACE => !is_uni_space(c),
-        SreCatCode::UNI_WORD => is_uni_word(c),
-        SreCatCode::UNI_NOT_WORD => !is_uni_word(c),
+        SreCatCode::UNI_DIGIT => subject.is_digit(c),
+        SreCatCode::UNI_NOT_DIGIT => !subject.is_digit(c),
+        SreCatCode::UNI_SPACE => subject.is_space(c),
+        SreCatCode::UNI_NOT_SPACE => !subject.is_space(c),
+        SreCatCode::UNI_WORD => subject.is_word(c),
+        SreCatCode::UNI_NOT_WORD => !subject.is_word(c),
         SreCatCode::UNI_LINEBREAK => is_uni_linebreak(c),
         SreCatCode::UNI_NOT_LINEBREAK => !is_uni_linebreak(c),
     }
 }
 
-fn charset(set: &[u32], ch: u32) -> bool {
+fn charset(state: &mut State, subject: Subject<'_>, set: &[u32], ch: u32) -> bool {
     /* check if character is a member of the given set */
     let mut ok = true;
     let mut i = 0;
     while i < set.len() {
+        if !state.charge(1) {
+            return false;
+        }
         let opcode = match SreOpcode::try_from(set[i]) {
             Ok(code) => code,
             Err(_) => {
@@ -1292,7 +1114,7 @@ fn charset(set: &[u32], ch: u32) -> bool {
                         break;
                     }
                 };
-                if category(cat_code, ch) {
+                if category(subject, cat_code, ch) {
                     return ok;
                 }
                 i += 2;
@@ -1311,9 +1133,10 @@ fn charset(set: &[u32], ch: u32) -> bool {
                 if ch < 0x10000 {
                     let set = &set[i + 2..];
                     let block_index = ch >> 8;
-                    let (_, block_indices, _) = unsafe { set.align_to::<u8>() };
+                    let index = (block_index / 4) as usize;
+                    let byte = (block_index % 4) as usize;
                     let blocks = &set[64..];
-                    let block = block_indices[block_index as usize];
+                    let block = set[index].to_ne_bytes()[byte];
                     if blocks[((block as u32 * 256 + (ch & 255)) / 32) as usize]
                         & (1u32 << (ch & 31))
                         != 0
@@ -1346,7 +1169,7 @@ fn charset(set: &[u32], ch: u32) -> bool {
                 if set[i + 1] <= ch && ch <= set[i + 2] {
                     return ok;
                 }
-                let ch = upper_unicode(ch);
+                let ch = subject.upper(ch);
                 if set[i + 1] <= ch && ch <= set[i + 2] {
                     return ok;
                 }
@@ -1362,12 +1185,7 @@ fn charset(set: &[u32], ch: u32) -> bool {
     false
 }
 
-fn _count<S: StrDrive>(
-    req: &Request<'_, S>,
-    state: &mut State,
-    ctx: &mut MatchContext,
-    max_count: usize,
-) -> usize {
+fn _count(req: &Request<'_>, state: &mut State, ctx: &mut MatchContext, max_count: usize) -> usize {
     let max_count = core::cmp::min(max_count, ctx.remaining_chars(req));
     let end = ctx.cursor.position + max_count;
     let opcode = SreOpcode::try_from(ctx.peek_code(req, 0)).unwrap();
@@ -1375,41 +1193,56 @@ fn _count<S: StrDrive>(
     match opcode {
         SreOpcode::ANY => {
             while ctx.cursor.position < end && !ctx.at_linebreak(req) {
-                ctx.advance_char::<S>();
+                if !state.charge(1) {
+                    return 0;
+                }
+                ctx.advance_char();
             }
         }
         SreOpcode::ANY_ALL => {
-            ctx.skip_char::<S>(max_count);
+            if !state.charge(max_count as u64) {
+                return 0;
+            }
+            ctx.skip_char(max_count);
         }
         SreOpcode::IN => {
-            while ctx.cursor.position < end && charset(&ctx.pattern(req)[2..], ctx.peek_char::<S>())
+            while ctx.cursor.position < end
+                && charset(
+                    state,
+                    req.string,
+                    &ctx.pattern(req)[2..],
+                    ctx.peek_char(req),
+                )
             {
-                ctx.advance_char::<S>();
+                if !state.charge(1) {
+                    return 0;
+                }
+                ctx.advance_char();
             }
         }
         SreOpcode::LITERAL => {
-            general_count_literal(req, ctx, end, |code, c| code == c);
+            general_count_literal(req, state, ctx, end, |code, c| code == c);
         }
         SreOpcode::NOT_LITERAL => {
-            general_count_literal(req, ctx, end, |code, c| code != c);
+            general_count_literal(req, state, ctx, end, |code, c| code != c);
         }
         SreOpcode::LITERAL_IGNORE => {
-            general_count_literal(req, ctx, end, |code, c| code == lower_ascii(c));
+            general_count_literal(req, state, ctx, end, |code, c| code == lower_ascii(c));
         }
         SreOpcode::NOT_LITERAL_IGNORE => {
-            general_count_literal(req, ctx, end, |code, c| code != lower_ascii(c));
+            general_count_literal(req, state, ctx, end, |code, c| code != lower_ascii(c));
         }
         SreOpcode::LITERAL_LOC_IGNORE => {
-            general_count_literal(req, ctx, end, char_loc_ignore);
+            general_count_literal(req, state, ctx, end, char_loc_ignore);
         }
         SreOpcode::NOT_LITERAL_LOC_IGNORE => {
-            general_count_literal(req, ctx, end, |code, c| !char_loc_ignore(code, c));
+            general_count_literal(req, state, ctx, end, |code, c| !char_loc_ignore(code, c));
         }
         SreOpcode::LITERAL_UNI_IGNORE => {
-            general_count_literal(req, ctx, end, |code, c| code == lower_unicode(c));
+            general_count_literal(req, state, ctx, end, |code, c| code == req.string.lower(c));
         }
         SreOpcode::NOT_LITERAL_UNI_IGNORE => {
-            general_count_literal(req, ctx, end, |code, c| code != lower_unicode(c));
+            general_count_literal(req, state, ctx, end, |code, c| code != req.string.lower(c));
         }
         _ => {
             /* General case */
@@ -1425,8 +1258,10 @@ fn _count<S: StrDrive>(
             };
 
             while ctx.cursor.position < end && _match(req, &mut sub_state, *ctx) {
-                ctx.advance_char::<S>();
+                ctx.advance_char();
             }
+            state.remaining = sub_state.remaining;
+            state.exhausted = sub_state.exhausted;
         }
     }
 
@@ -1434,14 +1269,18 @@ fn _count<S: StrDrive>(
     ctx.cursor.position - state.cursor.position
 }
 
-fn general_count_literal<S: StrDrive, F: FnMut(u32, u32) -> bool>(
-    req: &Request<'_, S>,
+fn general_count_literal<F: FnMut(u32, u32) -> bool>(
+    req: &Request<'_>,
+    state: &mut State,
     ctx: &mut MatchContext,
     end: usize,
     mut f: F,
 ) {
     let ch = ctx.peek_code(req, 1);
-    while ctx.cursor.position < end && f(ch, ctx.peek_char::<S>()) {
-        ctx.advance_char::<S>();
+    while ctx.cursor.position < end {
+        if !state.charge(1) || !f(ch, ctx.peek_char(req)) {
+            return;
+        }
+        ctx.advance_char();
     }
 }

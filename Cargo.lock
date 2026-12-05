@@ -3,16 +3,16 @@
 version = 4
 
 [[package]]
-name = "cw-regex"
-version = "0.3.0"
-
-[[package]]
-name = "ferrigements"
+name = "ferrigments"
 version = "2.21.0"
 dependencies = [
- "cw-regex",
+ "ferrigments-sre",
  "pyo3",
 ]
+
+[[package]]
+name = "ferrigments-sre"
+version = "0.6.0"
 
 [[package]]
 name = "heck"

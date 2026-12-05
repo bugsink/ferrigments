@@ -1,23 +1,13 @@
-#![no_std]
+#![forbid(unsafe_code)]
 
-extern crate alloc;
+mod constants;
+mod engine;
+mod string;
 
-pub mod constants;
-pub mod engine;
-pub mod string;
+pub use constants::{SreAtCode, SreCatCode, SreOpcode};
+pub use engine::{Request, State};
+pub use string::{Subject, UnicodeProperties};
 
-pub use constants::{SRE_MAGIC, SreAtCode, SreCatCode, SreFlag, SreInfo, SreOpcode};
-pub use engine::{Request, SearchIter, State};
-pub use string::{StrDrive, StringCursor};
+use string::StringCursor;
 
-pub const CODESIZE: usize = 4;
-
-#[cfg(target_pointer_width = "32")]
-pub const MAXREPEAT: usize = usize::MAX - 1;
-#[cfg(target_pointer_width = "64")]
-pub const MAXREPEAT: usize = u32::MAX as usize;
-
-#[cfg(target_pointer_width = "32")]
-pub const MAXGROUPS: usize = MAXREPEAT / 4 / 2;
-#[cfg(target_pointer_width = "64")]
-pub const MAXGROUPS: usize = MAXREPEAT / 2;
+const MAXREPEAT: usize = u32::MAX as usize;
