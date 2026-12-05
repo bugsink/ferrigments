@@ -44,6 +44,13 @@ def _program(pattern, flags):
 def _subject(text, budget):
     if text is budget._text:
         return budget._subject
+    subjects = budget._subjects
+    key = id(text)
+    if key in subjects:
+        subjects.move_to_end(key)
+        budget._text, budget._subject = subjects[key]
+        return budget._subject
+
     from pygments._ferrigments import SreSubject
 
     budget._spend(len(text))
@@ -60,6 +67,9 @@ def _subject(text, budget):
         subject = SreSubject(list(map(ord, text)), properties)
     else:
         subject = SreSubject(list(text), [])
+    if len(subjects) >= 4:
+        subjects.popitem(last=False)
+    subjects[key] = (text, subject)
     budget._text = text
     budget._subject = subject
     return subject

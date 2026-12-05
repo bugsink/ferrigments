@@ -70,7 +70,7 @@ def _budgeted_tokens(code, lexer, budget):
                     return
             yield token
     finally:
-        budget._text = budget._subject = None
+        budget._clear_subjects()
 
 
 def format(tokens, formatter, outfile=None):  # pylint: disable=redefined-builtin

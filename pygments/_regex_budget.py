@@ -1,5 +1,6 @@
 """Shared in-process budget for matching Pygments regular expressions."""
 
+from collections import OrderedDict
 from contextlib import contextmanager
 from contextvars import ContextVar
 
@@ -18,7 +19,7 @@ active_budget = ContextVar('pygments_regex_budget', default=None)
 class RegexBudget:
     """A mutable balance of regex steps, reusable across highlighting calls."""
 
-    __slots__ = ('_native', '_text', '_subject')
+    __slots__ = ('_native', '_text', '_subject', '_subjects')
 
     def __init__(self, steps):
         if isinstance(steps, bool) or not isinstance(steps, int):
@@ -30,6 +31,11 @@ class RegexBudget:
         self._native = Budget(steps)
         self._text = None
         self._subject = None
+        self._subjects = OrderedDict()
+
+    def _clear_subjects(self):
+        self._text = self._subject = None
+        self._subjects.clear()
 
     def _spend(self, steps):
         from pygments._ferrigments import BudgetExceeded
