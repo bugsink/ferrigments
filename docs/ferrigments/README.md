@@ -13,7 +13,7 @@ from pygments.formatters import HtmlFormatter
 from pygments.lexers import get_lexer_by_name
 
 source = "message = 'hello'"
-balance = RegexBudget(4_000_000)
+balance = RegexBudget(3_000_000)
 try:
     with regex_budget(balance):
         html = highlight(source, get_lexer_by_name('python'), HtmlFormatter(nowrap=True))
@@ -26,9 +26,11 @@ Share the same balance across frames if you want to limit the cost of a page.
 You can also pass `budget=balance` directly to `highlight()` or `lex()`.
 The budget counts work in the matcher and charges for preparing source text.
 On an Intel Core i7-10510U, a 25-frame Bugsink workload spanning 14
-languages spent about 701,000 ticks per page. Repeating the workload under
-a four-million-tick balance took 186 to 198 ms before exhaustion, with a
-196 ms median. Tune the starting balance for your own workload.
+languages spent about 695,000 ticks per page. Repeating the workload
+through Bugsink's frame renderer took 157 ms to exhaust three million
+ticks and 210 ms to exhaust four million ticks, both medians. Bugsink's
+local integration uses three million ticks to leave room for load.
+Tune the starting balance for your own workload.
 
 See [design and maintenance](design.md) for budget semantics, tests, and
 upstream merges. Pygments' original documentation lives in [doc/](../../doc).
