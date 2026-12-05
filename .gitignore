@@ -18,3 +18,7 @@
 venv/
 .venv/
 .DS_Store
+
+/target/
+/pygments/_ferrigements*.so
+/pygments/_ferrigements*.pyd

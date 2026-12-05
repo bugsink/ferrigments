@@ -1,0 +1,30 @@
+# Licenses and provenance
+
+Pygments and original Ferrigements changes are licensed under
+[BSD-2-Clause](../LICENSE). The upstream authors are listed in
+[AUTHORS](../AUTHORS). The upstream base is Pygments 2.21.0.
+
+The vendored [cw-regex](../rust/vendor/cw-regex/SOURCE.md) 0.3.0 source
+keeps its [MIT license](../rust/vendor/cw-regex/LICENSE) and attribution.
+
+The wheel links the MIT-licensed options of the dual-licensed runtime crates.
+This directory carries the original license files for the crates in
+[Cargo.lock](../Cargo.lock), including build-only and target-specific crates.
+Their source packages come from crates.io at the recorded versions.
+
+| Cargo package | License declared by the crate |
+|---|---|
+| [heck-0.5.0](heck-0.5.0/) | MIT OR Apache-2.0 |
+| [libc-0.2.191](libc-0.2.191/) | MIT OR Apache-2.0 |
+| [once_cell-1.21.4](once_cell-1.21.4/) | MIT OR Apache-2.0 |
+| [portable-atomic-1.15.0](portable-atomic-1.15.0/) | Apache-2.0 OR MIT |
+| [proc-macro2-1.0.107](proc-macro2-1.0.107/) | MIT OR Apache-2.0 |
+| [pyo3-0.30.1](pyo3-0.30.1/) | MIT OR Apache-2.0 |
+| [pyo3-build-config-0.30.1](pyo3-build-config-0.30.1/) | MIT OR Apache-2.0 |
+| [pyo3-ffi-0.30.1](pyo3-ffi-0.30.1/) | MIT OR Apache-2.0 |
+| [pyo3-macros-0.30.1](pyo3-macros-0.30.1/) | MIT OR Apache-2.0 |
+| [pyo3-macros-backend-0.30.1](pyo3-macros-backend-0.30.1/) | MIT OR Apache-2.0 |
+| [quote-1.0.47](quote-1.0.47/) | MIT OR Apache-2.0 |
+| [syn-3.0.10](syn-3.0.10/) | MIT OR Apache-2.0 |
+| [target-lexicon-0.13.6](target-lexicon-0.13.6/) | Apache-2.0 WITH LLVM-exception |
+| [unicode-ident-1.0.27](unicode-ident-1.0.27/) | (MIT OR Apache-2.0) AND Unicode-3.0 |
