@@ -66,6 +66,20 @@ def test_two_frames_spend_from_one_budget():
     assert budget.remaining == 0
 
 
+def test_stack_context_fits_documented_budgets():
+    sample = Path(__file__).resolve().parents[1] / 'tests' / 'examplefiles' / 'js' / 'general.js'
+    lines = sample.read_bytes().splitlines()
+    lexer = get_lexer_by_name('js')
+    formatter = HtmlFormatter(nowrap=True)
+    page_budget = RegexBudget(200_000)
+
+    for start in range(0, len(lines), 11):
+        frame = b'\n'.join(lines[start:start + 11])
+        expected = highlight(frame, lexer, formatter)
+        assert highlight(frame, lexer, formatter, budget=20_000) == expected
+        assert highlight(frame, lexer, formatter, budget=page_budget) == expected
+
+
 def test_lazy_iterators_do_not_spend_from_each_others_budget():
     lexer = get_lexer_by_name('js')
     first = lex('const day = 3;', lexer, budget=10_000)
