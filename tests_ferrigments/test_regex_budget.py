@@ -112,7 +112,8 @@ def test_budget_works_with_different_lexer_implementations(language, source):
 def test_every_builtin_lexer_can_run_in_budget_context():
     for lexer_class in _iter_lexerclasses():
         lexer = lexer_class()
-        assert list(lex('', lexer, budget=100_000)) == list(lex('', lexer)), lexer.name
+        source = "message = 'hello'\n"
+        assert list(lex(source, lexer, budget=150_000)) == list(lex(source, lexer)), lexer.name
 
 
 def test_pygments_imports_the_metered_regex_adapter():
