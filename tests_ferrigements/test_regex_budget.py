@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+import pygments
 from pygments import RegexBudget, RegexBudgetExceeded, RegexBudgetUnsupported, highlight, lex
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import get_lexer_by_name
@@ -137,5 +138,8 @@ lexer = JavascriptLexer()
 assert 'pygments._ferrigements' not in sys.modules
 assert ''.join(value for _, value in lex('const label = 1;', lexer, budget=10000)) == 'const label = 1;\\n'
 """
-    result = subprocess.run([sys.executable, '-c', source], capture_output=True, text=True, timeout=5)
+    result = subprocess.run(
+        [sys.executable, '-c', source], cwd=Path(pygments.__file__).resolve().parents[1],
+        capture_output=True, text=True, timeout=5,
+    )
     assert result.returncode == 0, result.stderr
