@@ -110,6 +110,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           path: dist
@@ -117,4 +121,4 @@ jobs:
       - name: Publish distributions on GitHub
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --notes-from-tag dist/*
+        run: gh release create "$RELEASE_TAG" --verify-tag --notes-from-tag dist/*
