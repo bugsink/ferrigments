@@ -85,9 +85,12 @@ concentrated at the adapter and API points, and keep our architecture
 documentation in this directory. Review the native rule scope, packaging
 version, notices, and both test suites on each update.
 
-Ferrigements will own the contents of `.github/workflows/`. Replace the
-inherited workflows in one commit when configuring the repository's CI and
-release automation. On later merges preserve that directory explicitly and
-review the rest of the upstream changes normally. The intended release path
-follows the Bugsink zlib and Brotli packages with wheel builds, GitHub releases,
-and PyPI Trusted Publishing. That setup is pending.
+Ferrigements owns `.github/workflows/`. Preserve that directory on upstream
+merges and review the rest of the upstream changes normally. CI runs both
+Python test suites, the Rust workspace tests, and lint checks.
+
+To release, update the distribution version in `pyproject.toml`, wait for CI
+on the release commit to pass, and push a matching tag such as
+`v2.21.0.post1`. The tag builds a source distribution and CPython stable-ABI
+wheels for Linux (glibc and musl), macOS, and Windows, on x86-64 and ARM64.
+The workflow publishes them on GitHub Releases after all builds pass.
