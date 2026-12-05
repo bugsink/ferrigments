@@ -1,11 +1,12 @@
 # Licenses and provenance
 
-Pygments and original Ferrigements changes are licensed under
+Pygments and original Ferrigments changes are licensed under
 [BSD-2-Clause](../LICENSE). The upstream authors are listed in
 [AUTHORS](../AUTHORS). The upstream base is Pygments 2.21.0.
 
-The vendored [cw-regex](../rust/vendor/cw-regex/SOURCE.md) 0.3.0 source
-keeps its [MIT license](../rust/vendor/cw-regex/LICENSE) and attribution.
+The vendored [RustPython SRE engine](../rust/vendor/rustpython-sre/SOURCE.md)
+keeps the [MIT license](../rust/vendor/rustpython-sre/LICENSE) and
+[CPython and CNRI notices](../rust/vendor/rustpython-sre/LICENSE-CPython).
 
 The wheel links the MIT-licensed options of the dual-licensed runtime crates.
 This directory carries the original license files for the crates in

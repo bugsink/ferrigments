@@ -3,19 +3,19 @@ requires = ["maturin>=1.9,<2"]
 build-backend = "maturin"
 
 [project]
-name = "Ferrigements"
-version = "2.21.0.post1"
+name = "Pygments"
+version = "2.21.0+ferrigments.1"
 requires-python = ">=3.11"
-license = "BSD-2-Clause AND MIT"
-license-files = ["AUTHORS", "LICENSE", "licenses/**/LICENSE*", "rust/vendor/cw-regex/LICENSE"]
+license = "BSD-2-Clause AND MIT AND CNRI-Python"
+license-files = ["AUTHORS", "LICENSE", "licenses/**/LICENSE*", "rust/vendor/rustpython-sre/LICENSE*"]
 authors = [
   {name = "Georg Brandl", email = "georg@python.org"}
 ]
 maintainers = [
   {name = "Bugsink"}
 ]
-description = "Pygments with opt-in regex budgets for JavaScript highlighting."
-readme = "docs/ferrigements/README.md"
+description = "Pygments with in-process regex budgets for syntax highlighting."
+readme = "docs/ferrigments/README.md"
 keywords = ["syntax highlighting"]
 classifiers = [
     "Intended Audience :: Developers",
@@ -48,13 +48,13 @@ pygmentize = "pygments.cmdline:main"
 
 [tool.maturin]
 python-source = "."
-module-name = "pygments._ferrigements"
+module-name = "pygments._ferrigments"
 include = [
-    { path = "docs/ferrigements/**", format = "sdist" },
+    { path = "docs/ferrigments/**", format = "sdist" },
     { path = "licenses/README.md", format = "sdist" },
-    { path = "rust/vendor/cw-regex/SOURCE.md", format = "sdist" },
+    { path = "rust/vendor/rustpython-sre/SOURCE.md", format = "sdist" },
     { path = "tests/**", format = "sdist" },
-    { path = "tests_ferrigements/**", format = "sdist" },
+    { path = "tests_ferrigments/**", format = "sdist" },
 ]
 
 [tool.ruff]
