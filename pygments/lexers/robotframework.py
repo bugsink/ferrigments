@@ -26,6 +26,7 @@ from pygments import _re as re
 
 from pygments.lexer import Lexer
 from pygments.token import Token
+from pygments._loop_limits import _loop_steps
 
 __all__ = ['RobotFrameworkLexer']
 
@@ -170,7 +171,9 @@ class RowSplitter:
     def _split_from_pipes(self, row):
         _, separator, rest = self._pipe_splitter.split(row, 1)
         yield separator
+        loop_steps = _loop_steps(len(rest) + 1)
         while self._pipe_splitter.search(rest):
+            next(loop_steps)
             cell, separator, rest = self._pipe_splitter.split(rest, 1)
             yield cell
             yield separator
@@ -511,7 +514,9 @@ class VariableSplitter:
 
     def _is_escaped(self, string, index):
         escaped = False
+        loop_steps = _loop_steps(index)
         while index > 0 and string[index-1] == '\\':
+            next(loop_steps)
             index -= 1
             escaped = not escaped
         return escaped

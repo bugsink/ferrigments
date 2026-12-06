@@ -19,6 +19,7 @@ from pygments.token import Error, Text, Other, Whitespace, _TokenType
 from pygments.util import get_bool_opt, get_int_opt, get_list_opt, \
     make_analysator, Future, guess_decode
 from pygments.regexopt import regex_opt
+from pygments._loop_limits import _loop_steps
 
 __all__ = ['Lexer', 'RegexLexer', 'ExtendedRegexLexer', 'DelegatingLexer',
            'LexerContext', 'include', 'inherit', 'bygroups', 'using', 'this',
@@ -714,7 +715,9 @@ class RegexLexer(Lexer, metaclass=RegexLexerMeta):
         tokendefs = self._tokens
         statestack = list(stack)
         statetokens = tokendefs[statestack[-1]]
+        loop_steps = _loop_steps(16 * len(text) + 1024)
         while 1:
+            next(loop_steps)
             for m, action, new_state in re.match_rules(statetokens, text, pos):
                 if m:
                     if action is not None:
@@ -798,7 +801,9 @@ class ExtendedRegexLexer(RegexLexer):
             ctx = context
             statetokens = tokendefs[ctx.stack[-1]]
             text = ctx.text
+        loop_steps = _loop_steps(16 * max(0, ctx.end - ctx.pos) + 1024)
         while 1:
+            next(loop_steps)
             for m, action, new_state in re.match_rules(statetokens, text, ctx.pos, ctx.end):
                 if m:
                     if action is not None:
@@ -878,12 +883,14 @@ def do_insertions(insertions, tokens):
 
     # iterate over the token stream where we want to insert
     # the tokens from the insertion list.
+    insertion_steps = _loop_steps()
     for i, t, v in tokens:
         # first iteration. store the position of first item
         if realpos is None:
             realpos = i
         oldi = 0
         while insleft and i + len(v) >= index:
+            next(insertion_steps)
             tmpval = v[oldi:index - i]
             if tmpval:
                 yield realpos, t, tmpval
@@ -903,6 +910,7 @@ def do_insertions(insertions, tokens):
 
     # leftover tokens
     while insleft:
+        next(insertion_steps)
         # no normal tokens, set realpos to zero
         realpos = realpos or 0
         for p, t, v in itokens:

@@ -24,6 +24,7 @@ from pygments.lexer import Lexer, DelegatingLexer, RegexLexer, bygroups, \
 from pygments.token import Error, Punctuation, Whitespace, \
     Text, Comment, Operator, Keyword, Name, String, Number, Other, Token
 from pygments.util import html_doctype_matches, looks_like_xml
+from pygments._loop_limits import _loop_steps
 
 __all__ = ['HtmlPhpLexer', 'XmlPhpLexer', 'CssPhpLexer',
            'JavascriptPhpLexer', 'ErbLexer', 'RhtmlLexer',
@@ -81,7 +82,9 @@ class ErbLexer(Lexer):
         tokens.reverse()
         state = idx = 0
         try:
+            loop_steps = _loop_steps(len(tokens) + 1)
             while True:
+                next(loop_steps)
                 # text
                 if state == 0:
                     val = tokens.pop()

@@ -7,6 +7,7 @@
     :copyright: Copyright 2006-present by the Pygments team, see AUTHORS.
     :license: BSD, see LICENSE for details.
 """
+from pygments._loop_limits import _loop_steps
 
 
 class _TokenType(tuple):
@@ -15,7 +16,9 @@ class _TokenType(tuple):
     def split(self):
         buf = []
         node = self
+        loop_steps = _loop_steps(len(self) + 1)
         while node is not None:
+            next(loop_steps)
             buf.append(node)
             node = node.parent
         buf.reverse()

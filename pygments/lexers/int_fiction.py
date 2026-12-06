@@ -14,6 +14,7 @@ from pygments.lexer import RegexLexer, include, bygroups, using, \
     this, default, words
 from pygments.token import Text, Comment, Operator, Keyword, Name, String, \
     Number, Punctuation, Error, Generic
+from pygments._loop_limits import _loop_steps
 
 __all__ = ['Inform6Lexer', 'Inform6TemplateLexer', 'Inform7Lexer',
            'Tads3Lexer']
@@ -520,13 +521,17 @@ class Inform6Lexer(RegexLexer):
                 if objectloop_token_count == 0:
                     if objectloop_queue[-1][2] == ')':
                         objectloop_queue[0][1] = Keyword
+                    loop_steps = _loop_steps(len(objectloop_queue))
                     while objectloop_queue:
+                        next(loop_steps)
                         yield objectloop_queue.pop(0)
                     objectloop_token_count = -1
                 yield index, token, value
             if token not in Comment and token not in Text:
                 previous_token = token
+        loop_steps = _loop_steps(len(objectloop_queue))
         while objectloop_queue:
+            next(loop_steps)
             yield objectloop_queue.pop(0)
 
     def analyse_text(text):

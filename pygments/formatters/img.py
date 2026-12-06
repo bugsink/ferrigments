@@ -13,6 +13,7 @@ import sys
 from pygments.formatter import Formatter
 from pygments.util import get_bool_opt, get_int_opt, get_list_opt, \
     get_choice_opt
+from pygments._loop_limits import _loop_steps
 
 import subprocess
 
@@ -542,7 +543,9 @@ class ImageFormatter(Formatter):
         lineno = charno = maxcharno = 0
         maxlinelength = linelength = 0
         for ttype, value in tokensource:
+            loop_steps = _loop_steps(len(ttype) + 1)
             while ttype not in self.styles:
+                next(loop_steps)
                 ttype = ttype.parent
             style = self.styles[ttype]
             # TODO: make sure tab expansion happens earlier in the chain.  It

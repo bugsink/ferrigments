@@ -27,6 +27,7 @@
 from io import StringIO, BytesIO
 
 from pygments._regex_budget import RegexBudget, RegexBudgetExceeded, RegexBudgetUnsupported, regex_budget
+from pygments._loop_limits import _loop_steps
 
 __version__ = '2.21.0'
 __docformat__ = 'restructuredtext'
@@ -62,7 +63,9 @@ def _budgeted_tokens(code, lexer, budget):
     try:
         with regex_budget(budget):
             tokens = iter(lex(code, lexer))
+        loop_steps = _loop_steps()
         while True:
+            next(loop_steps)
             with regex_budget(budget):
                 try:
                     token = next(tokens)

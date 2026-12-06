@@ -13,6 +13,7 @@ from pygments import _re as re
 from pygments.lexer import Lexer
 from pygments.token import Text, Comment, Operator, Keyword, Name, Number, \
     Punctuation, Error
+from pygments._loop_limits import _loop_steps
 
 __all__ = ['TNTLexer']
 
@@ -60,7 +61,9 @@ class TNTLexer(Lexer):
         """Tokenize whitespace."""
         end = start
         try:
+            loop_steps = _loop_steps(len(text) - start + 1)
             while text[end] in self.WHITESPACE:
+                next(loop_steps)
                 end += 1
         except IndexError:
             end = len(text)
@@ -75,7 +78,9 @@ class TNTLexer(Lexer):
         if text[start] not in self.VARIABLES:
             raise AssertionError
         end = start+1
+        loop_steps = _loop_steps(len(text) - start + 1)
         while text[end] in self.PRIMES:
+            next(loop_steps)
             end += 1
         self.cur.append((start, Name.Variable, text[start:end]))
         return end
@@ -84,7 +89,9 @@ class TNTLexer(Lexer):
         """Tokenize a term."""
         if text[start] == 'S':  # S...S(...) or S...0
             end = start+1
+            loop_steps = _loop_steps(len(text) - start + 1)
             while text[end] == 'S':
+                next(loop_steps)
                 end += 1
             self.cur.append((start, Number.Integer, text[start:end]))
             return self.term(end, text)
@@ -110,7 +117,9 @@ class TNTLexer(Lexer):
         """Tokenize a formula."""
         if text[start] in self.NEGATORS:  # ~<...>
             end = start+1
+            loop_steps = _loop_steps(len(text) - start + 1)
             while text[end] in self.NEGATORS:
+                next(loop_steps)
                 end += 1
             self.cur.append((start, Operator, text[start:end]))
             return self.formula(end, text)
@@ -162,7 +171,9 @@ class TNTLexer(Lexer):
     def lineno(self, start, text):
         """Tokenize a line referral."""
         end = start
+        loop_steps = _loop_steps(len(text) - start + 1)
         while text[end] not in self.NUMBERS:
+            next(loop_steps)
             end += 1
         self.cur.append((start, Punctuation, text[start]))
         self.cur.append((start+1, Text, text[start+1:end]))
@@ -180,7 +191,9 @@ class TNTLexer(Lexer):
         """Mark everything from ``start`` to the end of the line as Error."""
         end = start
         try:
+            loop_steps = _loop_steps(len(text) - start + 1)
             while text[end] != '\n':  # there's whitespace in rules
+                next(loop_steps)
                 end += 1
         except IndexError:
             end = len(text)
@@ -193,10 +206,14 @@ class TNTLexer(Lexer):
         """Returns a list of TNT tokens."""
         self.cur = []
         start = end = self.whitespace(0, text)
+        loop_steps = _loop_steps(len(text) + 1)
         while start <= end < len(text):
+            next(loop_steps)
             try:
                 # try line number
+                line_scan_steps = _loop_steps(len(text) - end + 1)
                 while text[end] in self.NUMBERS:
+                    next(line_scan_steps)
                     end += 1
                 if end != start:  # actual number present
                     self.cur.append((start, Number.Integer, text[start:end]))
@@ -229,7 +246,9 @@ class TNTLexer(Lexer):
                         start = end = self.formula(start, text)
                     except (AssertionError, RecursionError):  # not well-formed
                         del self.cur[orig:]
+                        line_scan_steps = _loop_steps(len(text) - end + 1)
                         while text[end] not in self.WHITESPACE:
+                            next(line_scan_steps)
                             end += 1
                         self.cur.append((start, Error, text[start:end]))
                         start = end

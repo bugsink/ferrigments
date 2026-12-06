@@ -15,6 +15,7 @@ from pygments.lexer import RegexLexer, ExtendedRegexLexer, include, bygroups, \
 from pygments.token import Text, Comment, Operator, Keyword, Name, String, \
     Number, Punctuation, Whitespace
 from pygments.util import shebang_matches
+from pygments._loop_limits import _loop_steps
 
 __all__ = ['PerlLexer', 'Perl6Lexer']
 
@@ -522,7 +523,9 @@ class Perl6Lexer(ExtendedRegexLexer):
 
                 search_pos = match.start('delimiter')
 
+                loop_steps = _loop_steps(len(text) + 1)
                 while nesting_level > 0:
+                    next(loop_steps)
                     next_open_pos = text.find(opening_chars, search_pos + n_chars)
                     next_close_pos = text.find(closing_chars, search_pos + n_chars)
 

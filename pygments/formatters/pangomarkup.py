@@ -9,6 +9,7 @@
 """
 
 from pygments.formatter import Formatter
+from pygments._loop_limits import _loop_steps
 
 
 __all__ = ['PangoMarkupFormatter']
@@ -65,7 +66,9 @@ class PangoMarkupFormatter(Formatter):
         outfile.write('<tt>')
 
         for ttype, value in tokensource:
+            loop_steps = _loop_steps(len(ttype) + 1)
             while ttype not in self.styles:
+                next(loop_steps)
                 ttype = ttype.parent
             if ttype == lasttype:
                 lastval += escape_special_chars(value)

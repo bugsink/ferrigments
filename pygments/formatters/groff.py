@@ -11,6 +11,7 @@
 import math
 from pygments.formatter import Formatter
 from pygments.util import get_bool_opt, get_int_opt
+from pygments._loop_limits import _loop_steps
 
 __all__ = ['GroffFormatter']
 
@@ -144,7 +145,9 @@ class GroffFormatter(Formatter):
             self._write_lineno(outfile)
 
         for ttype, value in tokensource:
+            loop_steps = _loop_steps(len(ttype) + 1)
             while ttype not in self.styles:
+                next(loop_steps)
                 ttype = ttype.parent
             start, end = self.styles[ttype]
 

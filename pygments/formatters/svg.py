@@ -11,6 +11,7 @@
 from pygments.formatter import Formatter
 from pygments.token import Comment
 from pygments.util import get_bool_opt, get_int_opt, html_escape
+from pygments._loop_limits import _loop_steps
 
 __all__ = ['SvgFormatter']
 
@@ -162,7 +163,9 @@ class SvgFormatter(Formatter):
         if tokentype in self._stylecache:
             return self._stylecache[tokentype]
         otokentype = tokentype
+        loop_steps = _loop_steps(len(tokentype) + 1)
         while not self.style.styles_token(tokentype):
+            next(loop_steps)
             tokentype = tokentype.parent
         value = self.style.style_for_token(tokentype)
         result = ''

@@ -18,6 +18,7 @@ from html import escape as _escape
 from pygments.formatter import Formatter
 from pygments.token import Token, Text, STANDARD_TYPES
 from pygments.util import get_bool_opt, get_int_opt, get_list_opt, html_escape
+from pygments._loop_limits import _loop_steps
 
 try:
     import ctags
@@ -47,7 +48,9 @@ def _get_ttype_class(ttype):
     if fname:
         return fname
     aname = ''
+    loop_steps = _loop_steps(len(ttype) + 1)
     while fname is None:
+        next(loop_steps)
         aname = '-' + ttype[-1] + aname
         ttype = ttype.parent
         fname = STANDARD_TYPES.get(ttype)
@@ -463,7 +466,9 @@ class HtmlFormatter(Formatter):
     def _get_css_classes(self, ttype):
         """Return the CSS classes of this token type prefixed with the classprefix option."""
         cls = self._get_css_class(ttype)
+        loop_steps = _loop_steps(len(ttype) + 1)
         while ttype not in STANDARD_TYPES:
+            next(loop_steps)
             ttype = ttype.parent
             cls = self._get_css_class(ttype) + ' ' + cls
         return cls or ''
@@ -471,7 +476,9 @@ class HtmlFormatter(Formatter):
     def _get_css_inline_styles(self, ttype):
         """Return the inline CSS styles for this token type."""
         cclass = self.ttype2class.get(ttype)
+        loop_steps = _loop_steps(len(ttype) + 1)
         while cclass is None:
+            next(loop_steps)
             ttype = ttype.parent
             cclass = self.ttype2class.get(ttype)
         return cclass or ''

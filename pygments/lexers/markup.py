@@ -21,6 +21,7 @@ from pygments.lexer import RegexLexer, DelegatingLexer, include, bygroups, \
 from pygments.token import Text, Comment, Operator, Keyword, Name, String, \
     Number, Punctuation, Generic, Other, Whitespace, Literal
 from pygments.util import get_bool_opt, ClassNotFound
+from pygments._loop_limits import _loop_steps
 
 __all__ = ['BBCodeLexer', 'MoinWikiLexer', 'RstLexer', 'TexLexer', 'GroffLexer',
            'MozPreprocHashLexer', 'MozPreprocPercentLexer',
@@ -971,7 +972,9 @@ class WikitextLexer(RegexLexer):
         attr_content = match.group()
         start = 0
         index = 0
+        loop_steps = _loop_steps(len(attr_content) + 1)
         while True:
+            next(loop_steps)
             index = attr_content.find('>', start)
             if index == -1:
                 break
@@ -1009,7 +1012,9 @@ class WikitextLexer(RegexLexer):
         attr_content = match.group()
         start = 0
         index = 0
+        loop_steps = _loop_steps(len(attr_content) + 1)
         while True:
+            next(loop_steps)
             index = attr_content.find('>', start)
             if index == -1:
                 break

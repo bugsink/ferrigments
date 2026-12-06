@@ -15,6 +15,7 @@ from pygments.lexer import RegexLexer, include, bygroups, default, combined, \
 from pygments.token import Text, Comment, Operator, Keyword, Name, String, \
     Number, Punctuation, Error, Whitespace, Other
 from pygments.util import get_bool_opt, get_list_opt
+from pygments._loop_limits import _loop_steps
 
 __all__ = ['LuaLexer', 'LuauLexer', 'MoonScriptLexer', 'ChaiscriptLexer', 'LSLLexer',
            'AppleScriptLexer', 'RexxLexer', 'MOOCodeLexer', 'HybrisLexer',
@@ -1447,7 +1448,9 @@ class EasytrieveLexer(RegexLexer):
             return not bool(line.strip())
 
         # Remove possible empty lines and header comments.
+        loop_steps = _loop_steps(len(lines))
         while lines and (isEmptyLine(lines[0]) or isCommentLine(lines[0])):
+            next(loop_steps)
             if not isEmptyLine(lines[0]):
                 hasHeaderComment = True
             del lines[0]

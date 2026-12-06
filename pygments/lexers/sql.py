@@ -52,6 +52,7 @@ from pygments.lexers import _tsql_builtins
 from pygments.lexers import get_lexer_by_name, ClassNotFound
 from pygments.token import Punctuation, Whitespace, Text, Comment, Operator, \
     Keyword, Name, String, Number, Generic, Literal
+from pygments._loop_limits import _loop_steps
 
 
 __all__ = ['GoogleSqlLexer', 'PostgresLexer', 'PlPgsqlLexer',
@@ -321,7 +322,9 @@ class PostgresConsoleLexer(Lexer):
         lines = lookahead(line_re.findall(data))
 
         # prompt-output cycle
+        loop_steps = _loop_steps(len(data) + 1)
         while 1:
+            next(loop_steps)
 
             # consume the lines of the command: start with an optional prompt
             # and continue until the end of command is detected

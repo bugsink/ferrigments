@@ -28,6 +28,7 @@ from pygments.formatters.terminal import TerminalFormatter
 from pygments.formatters.terminal256 import Terminal256Formatter, TerminalTrueColorFormatter
 from pygments.filters import get_all_filters, find_filter_class
 from pygments.styles import get_all_styles, get_style_by_name
+from pygments._loop_limits import _loop_steps
 
 
 def _parse_options(o_strs):
@@ -497,7 +498,9 @@ def main_inner(parser, argns):
     else:
         # line by line processing of stdin (eg: for 'tail -f')...
         try:
+            loop_steps = _loop_steps()
             while 1:
+                next(loop_steps)
                 line = sys.stdin.buffer.readline()
                 if not line:
                     break

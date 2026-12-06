@@ -14,6 +14,7 @@ from pygments.lexer import ExtendedRegexLexer, RegexLexer, bygroups, words, \
     include, default, this, using, combined
 from pygments.token import Text, Comment, Operator, Keyword, Name, String, \
     Number, Punctuation, Whitespace
+from pygments._loop_limits import _loop_steps
 
 __all__ = ['ProtoBufLexer', 'ZeekLexer', 'PuppetLexer', 'RslLexer',
            'MscgenLexer', 'VGLLexer', 'AlloyLexer', 'PanLexer',
@@ -889,7 +890,9 @@ class SnowballLexer(ExtendedRegexLexer):
             escape = re.compile(rf'([^{re.escape(lexer._end)}]*)(.)').match
             pos = 0
             do_string = do_string_first
+            loop_steps = _loop_steps(len(text) + 1)
             while pos < len(text):
+                next(loop_steps)
                 if do_string:
                     match = string(text, pos)
                     yield s + match.start(1), String.Single, match.group(1)

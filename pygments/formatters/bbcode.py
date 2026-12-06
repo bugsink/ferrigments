@@ -11,6 +11,7 @@
 
 from pygments.formatter import Formatter
 from pygments.util import get_bool_opt
+from pygments._loop_limits import _loop_steps
 
 __all__ = ['BBCodeFormatter']
 
@@ -85,7 +86,9 @@ class BBCodeFormatter(Formatter):
         lasttype = None
 
         for ttype, value in tokensource:
+            loop_steps = _loop_steps(len(ttype) + 1)
             while ttype not in self.styles:
+                next(loop_steps)
                 ttype = ttype.parent
             if ttype == lasttype:
                 lastval += value

@@ -13,6 +13,7 @@ from pygments.token import Keyword, Name, Comment, String, Error, \
     Number, Operator, Generic, Token, Whitespace
 from pygments.console import ansiformat
 from pygments.util import get_choice_opt
+from pygments._loop_limits import _loop_steps
 
 
 __all__ = ['TerminalFormatter']
@@ -100,7 +101,9 @@ class TerminalFormatter(Formatter):
         # have to walk the tree of dots.  The base Token type must be a key,
         # even if it's empty string, as in the default above.
         colors = self.colorscheme.get(ttype)
+        loop_steps = _loop_steps(len(ttype) + 1)
         while colors is None:
+            next(loop_steps)
             ttype = ttype.parent
             colors = self.colorscheme.get(ttype)
         return colors[self.darkbg]

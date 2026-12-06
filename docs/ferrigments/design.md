@@ -22,6 +22,19 @@ Exhaustion raises `RegexBudgetExceeded`, a subclass of `TimeoutError`.
 Build the rendered frame in memory before returning it so a failed match
 can fall back to escaped source without emitting partial highlighting.
 
+## Python loop limits
+
+Each explicit Python `while` in `pygments/` advances a counter before running
+its body. Use the input length, token depth or queue length when that gives a
+bound. The two core lexer loops allow extra iterations for legitimate empty
+matches and state changes. Every counter has a hard ceiling of 16,777,216
+iterations, including where the length of a stream is unknown.
+
+These counters run even without a regex budget. Exhaustion raises the same
+`RegexBudgetExceeded` exception and does not spend regex ticks. A counter
+limits iterations of its loop. It does not impose a deadline on a loop body
+or on the whole highlighting call.
+
 ## Regex engine
 
 CPython supplies compiled instructions. The matching engine uses the

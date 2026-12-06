@@ -12,6 +12,7 @@ from pygments.lexer import Lexer, ExtendedRegexLexer, LexerContext, \
     include, bygroups
 from pygments.token import Comment, Error, Keyword, Literal, Name, Number, \
     Punctuation, String, Whitespace
+from pygments._loop_limits import _loop_steps
 
 __all__ = ['YamlLexer', 'JsonLexer', 'JsonBareObjectLexer', 'JsonLdLexer']
 
@@ -70,7 +71,9 @@ class YamlLexer(ExtendedRegexLexer):
             if start:
                 context.next_indent = len(text)
                 if context.next_indent < context.indent:
+                    loop_steps = _loop_steps(len(context.indent_stack))
                     while context.next_indent < context.indent:
+                        next(loop_steps)
                         context.indent = context.indent_stack.pop()
                     if context.next_indent > context.indent:
                         extra = text[context.indent:]

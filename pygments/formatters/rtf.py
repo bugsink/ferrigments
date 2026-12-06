@@ -12,6 +12,7 @@ from collections import OrderedDict
 from pygments.formatter import Formatter
 from pygments.style import _ansimap
 from pygments.util import get_bool_opt, get_int_opt, get_list_opt, surrogatepair
+from pygments._loop_limits import _loop_steps
 
 
 __all__ = ['RtfFormatter']
@@ -310,7 +311,9 @@ class RtfFormatter(Formatter):
                     lineno_str = "".rjust(linenos_width)
                 outfile.write(self._lineno_template % lineno_str)
 
+            loop_steps = _loop_steps(len(ttype) + 1)
             while not self.style.styles_token(ttype) and ttype.parent:
+                next(loop_steps)
                 ttype = ttype.parent
             style = self.style.style_for_token(ttype)
             buf = []

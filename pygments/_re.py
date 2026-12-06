@@ -11,6 +11,7 @@ from functools import lru_cache
 from operator import index
 
 from pygments._regex_budget import RegexBudgetExceeded, RegexBudgetUnsupported, active_budget
+from pygments._loop_limits import _loop_steps
 
 
 def __getattr__(name):
@@ -205,7 +206,9 @@ class _Pattern:
     def _iterate(self, string, pos, endpos, budget):
         start = pos
         must_advance = False
+        loop_steps = _loop_steps(2 * (endpos - pos + 1))
         while start <= endpos:
+            next(loop_steps)
             result = self._execute(string, start, endpos, budget, search=True, must_advance=must_advance)
             if result is None:
                 break

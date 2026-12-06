@@ -18,6 +18,7 @@ from pygments.scanner import Scanner
 
 # compatibility import
 from pygments.lexers.modula2 import Modula2Lexer # noqa: F401
+from pygments._loop_limits import _loop_steps
 
 __all__ = ['DelphiLexer', 'PortugolLexer']
 
@@ -431,7 +432,9 @@ class DelphiLexer(Lexer):
         block_labels = set()
         brace_balance = [0, 0]
 
+        loop_steps = _loop_steps(len(text) + 1)
         while not scanner.eos:
+            next(loop_steps)
             token = Error
 
             if stack[-1] == 'initial':

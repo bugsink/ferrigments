@@ -14,6 +14,7 @@ from pygments.formatter import Formatter
 from pygments.lexer import Lexer, do_insertions
 from pygments.token import Token, STANDARD_TYPES
 from pygments.util import get_bool_opt, get_int_opt
+from pygments._loop_limits import _loop_steps
 
 
 __all__ = ['LatexFormatter']
@@ -137,7 +138,9 @@ def _get_ttype_name(ttype):
     if fname:
         return fname
     aname = ''
+    loop_steps = _loop_steps(len(ttype) + 1)
     while fname is None:
+        next(loop_steps)
         aname = ttype[-1] + aname
         ttype = ttype.parent
         fname = STANDARD_TYPES.get(ttype)
@@ -380,7 +383,9 @@ class LatexFormatter(Formatter):
                 elif self.escapeinside:
                     text = value
                     value = ''
+                    loop_steps = _loop_steps(len(text))
                     while text:
+                        next(loop_steps)
                         a, sep1, text = text.partition(self.left)
                         if sep1:
                             b, sep2, text = text.partition(self.right)
@@ -395,7 +400,9 @@ class LatexFormatter(Formatter):
             elif ttype not in Token.Escape:
                 value = escape_tex(value, cp)
             styles = []
+            loop_steps = _loop_steps(len(ttype) + 1)
             while ttype is not Token:
+                next(loop_steps)
                 try:
                     styles.append(t2n[ttype])
                 except KeyError:
@@ -510,7 +517,9 @@ class LatexEmbeddedLexer(Lexer):
     def _find_escape_tokens(self, text):
         """ Find escape tokens within text, give token=None otherwise """
         index = 0
+        loop_steps = _loop_steps(len(text))
         while text:
+            next(loop_steps)
             a, sep1, text = text.partition(self.left)
             if a:
                 yield index, None, a

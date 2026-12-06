@@ -12,6 +12,7 @@ from pygments.formatter import Formatter
 from pygments.token import Keyword, Name, Comment, String, Error, \
     Number, Operator, Generic, Token, Whitespace
 from pygments.util import get_choice_opt
+from pygments._loop_limits import _loop_steps
 
 
 __all__ = ['IRCFormatter']
@@ -136,7 +137,9 @@ class IRCFormatter(Formatter):
 
         for ttype, value in tokensource:
             color = self.colorscheme.get(ttype)
+            loop_steps = _loop_steps(len(ttype) + 1)
             while color is None:
+                next(loop_steps)
                 ttype = ttype[:-1]
                 color = self.colorscheme.get(ttype)
             if color:

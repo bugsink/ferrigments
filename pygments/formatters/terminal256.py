@@ -26,6 +26,7 @@
 from pygments.formatter import Formatter
 from pygments.console import codes
 from pygments.style import ansicolors
+from pygments._loop_limits import _loop_steps
 
 
 __all__ = ['Terminal256Formatter', 'TerminalTrueColorFormatter']
@@ -255,7 +256,9 @@ class Terminal256Formatter(Formatter):
 
         for ttype, value in tokensource:
             not_found = True
+            loop_steps = _loop_steps(len(ttype) + 1)
             while ttype and not_found:
+                next(loop_steps)
                 try:
                     # outfile.write( "<" + str(ttype) + ">" )
                     on, off = self.style_string[str(ttype)]
