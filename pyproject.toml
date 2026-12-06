@@ -3,8 +3,8 @@ requires = ["maturin>=1.9,<2"]
 build-backend = "maturin"
 
 [project]
-name = "Pygments"
-version = "2.21.0+ferrigments.1"
+name = "ferrigments"
+version = "2.21.0.post2"
 requires-python = ">=3.11"
 license = "BSD-2-Clause AND MIT AND CNRI-Python"
 license-files = ["AUTHORS", "LICENSE", "licenses/**/LICENSE*", "rust/vendor/rustpython-sre/LICENSE*"]
@@ -40,6 +40,7 @@ plugins = [] # kept for backwards compatibility
 windows-terminal = ["colorama >= 0.4.6"]
 
 [project.urls]
+Repository = "https://github.com/bugsink/ferrigments"
 "Pygments upstream" = "https://github.com/pygments/pygments"
 "Pygments documentation" = "https://pygments.org/docs"
 

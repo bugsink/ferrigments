@@ -1,11 +1,10 @@
 # Ferrigments
 
 Ferrigments is a Pygments fork with opt-in in-process work budgets for
-syntax highlighting. Install a wheel for your platform from
-[GitHub Releases](https://github.com/vanschelven/ferrigments/releases).
-Ferrigments uses the `Pygments` distribution name and a version suffix
-such as `+ferrigments.1` so existing Pygments dependencies can use it in
-place of the upstream wheel. The Python import remains `pygments`.
+syntax highlighting. Install it with `pip install ferrigments` or download
+a wheel from [GitHub Releases](https://github.com/bugsink/ferrigments/releases).
+Both distributions install the `pygments` module and `pygmentize` command.
+Use a virtual environment with only one of them installed.
 
 ```python
 from pygments import RegexBudget, RegexBudgetExceeded, highlight, regex_budget

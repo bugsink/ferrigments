@@ -39,7 +39,7 @@ jobs:
           python -m pip install "maturin>=1.9,<2" "pytest~=8.2" wcag-contrast-ratio
           maturin build --release --locked --out dist
           python -m pip uninstall -y Pygments
-          python -m pip install --no-index --no-deps --find-links=dist Pygments
+          python -m pip install --no-index --no-deps --find-links=dist ferrigments
       - working-directory: ${{ runner.temp }}
         run: >
           python -m pytest -q -W error --import-mode=importlib
