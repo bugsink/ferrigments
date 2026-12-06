@@ -108,6 +108,9 @@ mechanical and review new ways of invoking a regex in the upstream changes.
 Review native bytecode compatibility, packaging version, notices, and both
 test suites on each update.
 
+The [vendored RustPython engine](../../rust/vendor/rustpython-sre/SOURCE.md)
+has its own upstream and update steps.
+
 Ferrigments owns `.github/workflows/`. Preserve that directory on upstream
 merges. CI runs both Python test suites, Rust tests, and lint checks.
 
