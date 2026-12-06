@@ -138,3 +138,36 @@ impl<T> Drop for ScratchVec<'_, T> {
             .set(self.budget.used.get() - self.data.capacity() * size_of::<T>());
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{ScratchBudget, ScratchVec};
+
+    #[test]
+    fn buffers_share_one_limit_and_release_capacity_when_dropped() {
+        let budget = ScratchBudget::new(8);
+        let mut parent = ScratchVec::<u8>::new(&budget);
+        assert!(parent.copy_from(b"abcd"));
+        {
+            let mut child = ScratchVec::<u8>::new(&budget);
+            assert!(child.copy_from(b"efgh"));
+            assert_eq!(budget.used.get(), 8);
+        }
+
+        assert_eq!(budget.used.get(), 4);
+        let mut child = ScratchVec::<u8>::new(&budget);
+        assert!(!child.copy_from(b"efghi"));
+        assert!(budget.exceeded());
+        assert_eq!(budget.used.get(), 4);
+    }
+
+    #[test]
+    fn growing_a_vector_counts_the_old_and_new_buffers() {
+        let budget = ScratchBudget::new(11);
+        let mut scratch = ScratchVec::<u8>::new(&budget);
+        assert!(scratch.copy_from(b"abcd"));
+        assert!(!scratch.push(b'e'));
+        assert_eq!(&*scratch, b"abcd");
+        assert_eq!(budget.used.get(), 4);
+    }
+}
