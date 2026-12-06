@@ -1,0 +1,14 @@
+Secret Labs' Regular Expression Engine
+
+Copyright (c) 1997-2001 by Secret Labs AB.  All rights reserved.
+
+This version of the SRE library can be redistributed under CNRI's
+Python 1.6 license.  For any other use, please contact Secret Labs
+AB (info@pythonware.com).
+
+Source: CPython v3.14.0, Modules/_sre/sre.c. The license referred to above
+is included as LICENSE-CNRI-Python-1.6.
+
+Ferrigments uses RustPython's Rust SRE engine and its generated CPython
+opcode constants. Ferrigments adapted the engine to read CPython regex
+programs and added limits on matching work and temporary memory.

@@ -6,7 +6,11 @@ Pygments and original Ferrigments changes are licensed under
 
 The vendored [RustPython SRE engine](../rust/vendor/rustpython-sre/SOURCE.md)
 keeps the [MIT license](../rust/vendor/rustpython-sre/LICENSE) and
-[CPython and CNRI notices](../rust/vendor/rustpython-sre/LICENSE-CPython).
+[CPython notices](../rust/vendor/rustpython-sre/LICENSE-CPython). The
+[Secret Labs notice](../rust/vendor/rustpython-sre/LICENSE-SRE) explains
+the terms for redistributing SRE. It refers to the
+[CNRI license for Python 1.6](../rust/vendor/rustpython-sre/LICENSE-CNRI-Python-1.6).
+The wheel includes all four files.
 
 The wheel links the MIT-licensed options of the dual-licensed runtime crates.
 This directory carries the original license files for the crates in
