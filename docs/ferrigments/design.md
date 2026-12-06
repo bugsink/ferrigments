@@ -15,12 +15,24 @@ Ordinary calls retain CPython's matcher. The adapter is local to Pygments.
 Keep the application's own source-dependent regex calls inside the same
 adapter when adding highlighting code.
 
-A tick pays for VM instructions, backtracking and scans. Lexer preprocessing
-and subject preparation also spend steps in proportion to input length. A
-balance limits matcher work and has no fixed conversion to elapsed time.
-Exhaustion raises `RegexBudgetExceeded`, a subclass of `TimeoutError`.
-Build the rendered frame in memory before returning it so a failed match
-can fall back to escaped source without emitting partial highlighting.
+### Where ticks come from
+
+RustPython supplies the regex interpreter. Ferrigments added the tick
+counter and the calls that spend from it directly in the vendored engine.
+`State::charge()` subtracts from the balance and stops the match if there
+aren't enough ticks left.
+
+The engine charges as it runs a regex instruction, resumes a saved state
+while backtracking, or scans characters and character sets. A shortcut that
+skips a range of characters charges for the whole range in one call. Python
+also charges this balance by input length when it preprocesses lexer input
+or prepares text for the Rust matcher for the first time.
+
+Trying another match position or calling another lexer uses the same
+balance. A tick measures work as defined by these checks. It has no fixed
+conversion to elapsed time. Running out raises `RegexBudgetExceeded`, a
+subclass of `TimeoutError`. Build the rendered frame in memory so a failed
+match can fall back to escaped source without emitting partial output.
 
 ## Python loop limits
 
