@@ -1,5 +1,6 @@
 // good luck to those that follow; here be dragons
 
+use crate::scratch::{ScratchBudget, ScratchVec};
 use crate::string::{
     is_digit, is_linebreak, is_loc_word, is_space, is_uni_linebreak, is_word, lower_ascii,
     lower_locate, upper_locate,
@@ -42,23 +43,23 @@ impl<'a> Request<'a> {
 }
 
 #[derive(Debug)]
-pub struct Marks {
+pub struct Marks<'a> {
     last_index: isize,
-    marks: Vec<Option<usize>>,
-    marks_stack: Vec<(Vec<Option<usize>>, isize)>,
+    marks: ScratchVec<'a, Option<usize>>,
+    marks_stack: ScratchVec<'a, (ScratchVec<'a, Option<usize>>, isize)>,
+    scratch: &'a ScratchBudget,
 }
 
-impl Default for Marks {
-    fn default() -> Self {
+impl<'a> Marks<'a> {
+    fn new(scratch: &'a ScratchBudget) -> Self {
         Self {
             last_index: -1,
-            marks: Vec::new(),
-            marks_stack: Vec::new(),
+            marks: ScratchVec::new(scratch),
+            marks_stack: ScratchVec::new(scratch),
+            scratch,
         }
     }
-}
 
-impl Marks {
     #[must_use]
     pub fn get(&self, group_index: usize) -> (Option<usize>, Option<usize>) {
         let marks_index = 2 * group_index;
@@ -76,21 +77,23 @@ impl Marks {
 
     #[must_use]
     pub fn raw(&self) -> &[Option<usize>] {
-        self.marks.as_slice()
+        &self.marks
     }
 
-    fn set(&mut self, mark_nr: usize, position: usize) {
+    fn set(&mut self, mark_nr: usize, position: usize) -> bool {
+        if mark_nr >= self.marks.len() && !self.marks.resize(mark_nr + 1, None) {
+            return false;
+        }
         if mark_nr & 1 != 0 {
             self.last_index = mark_nr as isize / 2 + 1;
         }
-        if mark_nr >= self.marks.len() {
-            self.marks.resize(mark_nr + 1, None);
-        }
         self.marks[mark_nr] = Some(position);
+        true
     }
 
-    fn push(&mut self) {
-        self.marks_stack.push((self.marks.clone(), self.last_index));
+    fn push(&mut self) -> bool {
+        let mut saved = ScratchVec::new(self.scratch);
+        saved.copy_from(&self.marks) && self.marks_stack.push((saved, self.last_index))
     }
 
     fn pop(&mut self) {
@@ -99,10 +102,13 @@ impl Marks {
         self.last_index = last_index;
     }
 
-    fn pop_keep(&mut self) {
-        let (marks, last_index) = self.marks_stack.last().unwrap().clone();
-        self.marks = marks;
-        self.last_index = last_index;
+    fn pop_keep(&mut self) -> bool {
+        let (marks, last_index) = self.marks_stack.last().unwrap();
+        if !self.marks.copy_from(marks) {
+            return false;
+        }
+        self.last_index = *last_index;
+        true
     }
 
     fn pop_discard(&mut self) {
@@ -118,10 +124,8 @@ impl Marks {
     }
 
     fn restore_to(&mut self, depth: usize) {
-        let (marks, last_index) = self.marks_stack[depth].clone();
-        self.marks = marks;
-        self.last_index = last_index;
-        self.marks_stack.truncate(depth);
+        self.marks_stack.truncate(depth + 1);
+        self.pop();
     }
 
     fn clear(&mut self) {
@@ -131,17 +135,34 @@ impl Marks {
     }
 }
 
-#[derive(Debug, Default)]
-pub struct State {
+#[derive(Debug)]
+pub struct State<'a> {
     pub start: usize,
-    pub marks: Marks,
+    pub marks: Marks<'a>,
     cursor: StringCursor,
     pub remaining: u64,
     pub exhausted: bool,
-    repeat_stack: Vec<RepeatContext>,
+    repeat_stack: ScratchVec<'a, RepeatContext>,
+    scratch: &'a ScratchBudget,
 }
 
-impl State {
+impl<'a> State<'a> {
+    pub fn new(scratch: &'a ScratchBudget, remaining: u64) -> Self {
+        Self {
+            start: 0,
+            marks: Marks::new(scratch),
+            cursor: StringCursor::default(),
+            remaining,
+            exhausted: false,
+            repeat_stack: ScratchVec::new(scratch),
+            scratch,
+        }
+    }
+
+    fn is_exhausted(&self) -> bool {
+        self.exhausted || self.scratch.exceeded()
+    }
+
     pub fn end(&self) -> usize {
         self.cursor.position
     }
@@ -201,7 +222,7 @@ impl State {
             if self.py_match(&req) {
                 return true;
             }
-            if self.exhausted || req.start == last_position {
+            if self.is_exhausted() || req.start == last_position {
                 return false;
             }
             req.start += 1;
@@ -233,8 +254,8 @@ enum Jump {
     PossessiveRepeat4,
 }
 
-fn _match(req: &Request<'_>, state: &mut State, mut ctx: MatchContext) -> bool {
-    let mut context_stack = vec![];
+fn _match(req: &Request<'_>, state: &mut State<'_>, mut ctx: MatchContext) -> bool {
+    let mut context_stack = ScratchVec::new(state.scratch);
     let mut popped_result = false;
 
     #[allow(
@@ -279,7 +300,9 @@ fn _match(req: &Request<'_>, state: &mut State, mut ctx: MatchContext) -> bool {
                         if popped_result {
                             break 'result true;
                         }
-                        state.marks.pop_keep();
+                        if !state.marks.pop_keep() {
+                            return false;
+                        }
                         ctx.jump = Jump::Branch1;
                         continue 'context;
                     }
@@ -382,7 +405,9 @@ fn _match(req: &Request<'_>, state: &mut State, mut ctx: MatchContext) -> bool {
                         ctx.back_advance_char();
                         ctx.count -= 1;
 
-                        state.marks.pop_keep();
+                        if !state.marks.pop_keep() {
+                            return false;
+                        }
                         ctx.jump = Jump::RepeatOne1;
                         continue 'context;
                     }
@@ -405,7 +430,7 @@ fn _match(req: &Request<'_>, state: &mut State, mut ctx: MatchContext) -> bool {
                         let mut count_ctx = ctx;
                         count_ctx.skip_code(4);
                         let count = _count(req, state, &mut count_ctx, 1);
-                        if state.exhausted {
+                        if state.is_exhausted() {
                             return false;
                         }
                         if count == 0 {
@@ -415,7 +440,9 @@ fn _match(req: &Request<'_>, state: &mut State, mut ctx: MatchContext) -> bool {
 
                         ctx.advance_char();
                         ctx.count += 1;
-                        state.marks.pop_keep();
+                        if !state.marks.pop_keep() {
+                            return false;
+                        }
                         ctx.jump = Jump::MinRepeatOne1;
                         continue 'context;
                     }
@@ -458,7 +485,9 @@ fn _match(req: &Request<'_>, state: &mut State, mut ctx: MatchContext) -> bool {
                             && ctx.cursor.position != state.cursor.position
                         {
                             ctx.marks_stack_base = state.marks.stack_depth();
-                            state.marks.push();
+                            if !state.marks.push() {
+                                return false;
+                            }
                             ctx.cursor = state.cursor;
                             let mut next = ctx.next_offset(4, Jump::PossessiveRepeat4);
                             next.toplevel = false; // modified next.toplevel from inherited to false
@@ -598,7 +627,9 @@ fn _match(req: &Request<'_>, state: &mut State, mut ctx: MatchContext) -> bool {
                                 ctx.skip_code_from(req, 1);
                                 continue;
                             }
-                            state.marks.push();
+                            if !state.marks.push() {
+                                return false;
+                            }
 
                             let mut next_ctx = ctx.next_offset(3, Jump::AssertNot1);
                             next_ctx.toplevel = false;
@@ -616,7 +647,9 @@ fn _match(req: &Request<'_>, state: &mut State, mut ctx: MatchContext) -> bool {
                         }
                         // <BRANCH> <0=skip> code <JUMP> ... <NULL>
                         SreOpcode::BRANCH => {
-                            state.marks.push();
+                            if !state.marks.push() {
+                                return false;
+                            }
                             ctx.count = 1;
                             ctx.jump = Jump::Branch1;
                             continue 'context;
@@ -656,9 +689,12 @@ fn _match(req: &Request<'_>, state: &mut State, mut ctx: MatchContext) -> bool {
                             ))
                         }
                         SreOpcode::MARK => {
-                            state
+                            if !state
                                 .marks
-                                .set(ctx.peek_code(req, 1) as usize, ctx.cursor.position);
+                                .set(ctx.peek_code(req, 1) as usize, ctx.cursor.position)
+                            {
+                                return false;
+                            }
                             ctx.skip_code(2);
                         }
                         SreOpcode::INFO | SreOpcode::JUMP => ctx.skip_code_from(req, 1),
@@ -672,7 +708,9 @@ fn _match(req: &Request<'_>, state: &mut State, mut ctx: MatchContext) -> bool {
                                 last_position: usize::MAX,
                                 prev_id: ctx.repeat_ctx_id,
                             };
-                            state.repeat_stack.push(repeat_ctx);
+                            if !state.repeat_stack.push(repeat_ctx) {
+                                return false;
+                            }
                             let repeat_ctx_id = state.repeat_stack.len() - 1;
                             state.cursor = ctx.cursor;
                             let mut next_ctx = ctx.next_peek_from(1, req, Jump::Repeat1);
@@ -696,7 +734,9 @@ fn _match(req: &Request<'_>, state: &mut State, mut ctx: MatchContext) -> bool {
                             {
                                 /* we may have enough matches, but if we can
                                 match another item, do so */
-                                state.marks.push();
+                                if !state.marks.push() {
+                                    return false;
+                                }
                                 ctx.count = repeat_ctx.last_position as isize;
                                 repeat_ctx.last_position = state.cursor.position;
 
@@ -721,7 +761,9 @@ fn _match(req: &Request<'_>, state: &mut State, mut ctx: MatchContext) -> bool {
                                     .next_at(repeat_ctx.code_position + 4, Jump::UntilBacktrace);
                             }
 
-                            state.marks.push();
+                            if !state.marks.push() {
+                                return false;
+                            }
                             ctx.count = ctx.repeat_ctx_id as isize;
                             let mut next_ctx = ctx.next_offset(1, Jump::MinUntil1);
                             next_ctx.repeat_ctx_id = repeat_ctx.prev_id;
@@ -741,7 +783,7 @@ fn _match(req: &Request<'_>, state: &mut State, mut ctx: MatchContext) -> bool {
                             let mut count_ctx = ctx;
                             count_ctx.skip_code(4);
                             let count = _count(req, state, &mut count_ctx, max_count);
-                            if state.exhausted {
+                            if state.is_exhausted() {
                                 return false;
                             }
                             if count < min_count {
@@ -756,7 +798,9 @@ fn _match(req: &Request<'_>, state: &mut State, mut ctx: MatchContext) -> bool {
                                 break 'result true;
                             }
 
-                            state.marks.push();
+                            if !state.marks.push() {
+                                return false;
+                            }
                             ctx.count = count as isize;
                             ctx.jump = Jump::RepeatOne1;
                             continue 'context;
@@ -775,7 +819,7 @@ fn _match(req: &Request<'_>, state: &mut State, mut ctx: MatchContext) -> bool {
                                 let mut count_ctx = ctx;
                                 count_ctx.skip_code(4);
                                 let count = _count(req, state, &mut count_ctx, min_count);
-                                if state.exhausted {
+                                if state.is_exhausted() {
                                     return false;
                                 }
                                 if count < min_count {
@@ -792,7 +836,9 @@ fn _match(req: &Request<'_>, state: &mut State, mut ctx: MatchContext) -> bool {
                                 break 'result true;
                             }
 
-                            state.marks.push();
+                            if !state.marks.push() {
+                                return false;
+                            }
                             ctx.jump = Jump::MinRepeatOne1;
                             continue 'context;
                         }
@@ -859,7 +905,7 @@ fn _match(req: &Request<'_>, state: &mut State, mut ctx: MatchContext) -> bool {
                             let mut count_ctx = ctx;
                             count_ctx.skip_code(4);
                             let count = _count(req, state, &mut count_ctx, max_count);
-                            if state.exhausted {
+                            if state.is_exhausted() {
                                 return false;
                             }
                             if count < min_count {
@@ -879,7 +925,9 @@ fn _match(req: &Request<'_>, state: &mut State, mut ctx: MatchContext) -> bool {
                     }
                 }
             };
-            context_stack.push(ctx);
+            if !context_stack.push(ctx) {
+                return false;
+            }
             ctx = yielded;
             continue 'coro;
         };
@@ -1056,7 +1104,7 @@ fn char_loc_ignore(code: u32, c: u32) -> bool {
     code == c || code == lower_locate(c) || code == upper_locate(c)
 }
 
-fn charset_loc_ignore(state: &mut State, subject: Subject<'_>, set: &[u32], c: u32) -> bool {
+fn charset_loc_ignore(state: &mut State<'_>, subject: Subject<'_>, set: &[u32], c: u32) -> bool {
     let lo = lower_locate(c);
     if charset(state, subject, set, c) {
         return true;
@@ -1088,7 +1136,7 @@ fn category(subject: Subject<'_>, cat_code: SreCatCode, c: u32) -> bool {
     }
 }
 
-fn charset(state: &mut State, subject: Subject<'_>, set: &[u32], ch: u32) -> bool {
+fn charset(state: &mut State<'_>, subject: Subject<'_>, set: &[u32], ch: u32) -> bool {
     /* check if character is a member of the given set */
     let mut ok = true;
     let mut i = 0;
@@ -1185,7 +1233,12 @@ fn charset(state: &mut State, subject: Subject<'_>, set: &[u32], ch: u32) -> boo
     false
 }
 
-fn _count(req: &Request<'_>, state: &mut State, ctx: &mut MatchContext, max_count: usize) -> usize {
+fn _count(
+    req: &Request<'_>,
+    state: &mut State<'_>,
+    ctx: &mut MatchContext,
+    max_count: usize,
+) -> usize {
     let max_count = core::cmp::min(max_count, ctx.remaining_chars(req));
     let end = ctx.cursor.position + max_count;
     let opcode = SreOpcode::try_from(ctx.peek_code(req, 0)).unwrap();
@@ -1252,9 +1305,9 @@ fn _count(req: &Request<'_>, state: &mut State, ctx: &mut MatchContext, max_coun
             ctx.count = -1;
 
             let mut sub_state = State {
-                marks: Marks::default(),
-                repeat_stack: vec![],
-                ..*state
+                start: state.start,
+                cursor: state.cursor,
+                ..State::new(state.scratch, state.remaining)
             };
 
             while ctx.cursor.position < end && _match(req, &mut sub_state, *ctx) {
@@ -1271,7 +1324,7 @@ fn _count(req: &Request<'_>, state: &mut State, ctx: &mut MatchContext, max_coun
 
 fn general_count_literal<F: FnMut(u32, u32) -> bool>(
     req: &Request<'_>,
-    state: &mut State,
+    state: &mut State<'_>,
     ctx: &mut MatchContext,
     end: usize,
     mut f: F,

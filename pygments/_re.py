@@ -171,8 +171,8 @@ class _Pattern:
             return _program(self.pattern, self.flags).execute(
                 _subject(text, budget), start, end, search, fullmatch, must_advance, budget._native,
             )
-        except BudgetExceeded:
-            raise RegexBudgetExceeded('regex step budget exhausted') from None
+        except BudgetExceeded as err:
+            raise RegexBudgetExceeded(str(err)) from None
 
     def _one(self, method, text, pos, endpos):
         budget = active_budget.get()
@@ -331,8 +331,8 @@ def match_rules(rules, text, pos, endpos=None):
     endpos = len(text) if endpos is None else min(len(text), endpos)
     try:
         result = rules.native().first_match(_subject(text, budget), pos, endpos, budget._native)
-    except BudgetExceeded:
-        raise RegexBudgetExceeded('regex step budget exhausted') from None
+    except BudgetExceeded as err:
+        raise RegexBudgetExceeded(str(err)) from None
     if result is not None:
         rule, captures = result
         match, action, transition = rules[rule]

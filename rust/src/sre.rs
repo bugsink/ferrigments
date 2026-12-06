@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use ferrigments_sre::{Request, State, Subject, UnicodeProperties};
+use ferrigments_sre::{Request, ScratchBudget, State, Subject, UnicodeProperties};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
@@ -89,14 +89,19 @@ impl SrePattern {
         let mut request = Request::new(text, start, end, &self.code, fullmatch);
         request.must_advance = must_advance;
         request.empty_is_non_boundary = self.empty_is_non_boundary;
-        let mut state = State::default();
-        state.remaining = budget.remaining;
+        let scratch = ScratchBudget::new(budget.max_match_bytes);
+        let mut state = State::new(&scratch, budget.remaining);
         let matched = if search {
             state.search(request)
         } else {
             state.py_match(&request)
         };
         budget.remaining = state.remaining;
+        if scratch.exceeded() {
+            return Err(BudgetExceeded::new_err(
+                "regex matcher memory limit exhausted",
+            ));
+        }
         if state.exhausted {
             return Err(BudgetExceeded::new_err("regex step budget exhausted"));
         }

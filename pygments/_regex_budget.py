@@ -1,12 +1,13 @@
 """Shared in-process budget for matching Pygments regular expressions."""
 
+import sys
 from collections import OrderedDict
 from contextlib import contextmanager
 from contextvars import ContextVar
 
 
 class RegexBudgetExceeded(TimeoutError):
-    """Highlighting exhausted the available regex steps."""
+    """Highlighting exhausted a work or matcher memory limit."""
 
 
 class RegexBudgetUnsupported(ValueError):
@@ -17,18 +18,22 @@ active_budget = ContextVar('pygments_regex_budget', default=None)
 
 
 class RegexBudget:
-    """A mutable balance of regex steps, reusable across highlighting calls."""
+    """Reusable regex step balance with a byte ceiling for each native match."""
 
     __slots__ = ('_native', '_text', '_subject', '_subjects')
 
-    def __init__(self, steps):
+    def __init__(self, steps, *, max_match_bytes=4 * 1024 * 1024):
         if isinstance(steps, bool) or not isinstance(steps, int):
             raise TypeError('regex steps must be an integer')
         if not 0 <= steps < 2**64:
             raise ValueError('regex steps must be between 0 and 2**64 - 1')
+        if isinstance(max_match_bytes, bool) or not isinstance(max_match_bytes, int):
+            raise TypeError('regex matcher memory limit must be an integer')
+        if not 0 <= max_match_bytes <= sys.maxsize:
+            raise ValueError('regex matcher memory limit must be between 0 and sys.maxsize')
         from pygments._ferrigments import Budget
 
-        self._native = Budget(steps)
+        self._native = Budget(steps, max_match_bytes)
         self._text = None
         self._subject = None
         self._subjects = OrderedDict()

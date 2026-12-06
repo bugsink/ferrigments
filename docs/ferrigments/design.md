@@ -45,6 +45,18 @@ interpreter. The native extension and engine forbid unsafe Rust. The
 extension and compiled rules load on first budgeted use. The private
 CPython bytecode format is checked when compiling a rule for Rust.
 
+### Memory used during a regex match
+
+When a regex tries different ways to match, it saves data so it can go
+back and try again. Ferrigments gives each match in the Rust engine
+4 MiB for that work, including any nested matches. Change the limit
+with `RegexBudget(steps, max_match_bytes=...)`.
+
+If a match needs more memory, highlighting raises `RegexBudgetExceeded`,
+just as it does when it runs out of ticks. The limit covers memory used
+by the matcher while it works. Source text and highlighted output have
+their own memory costs.
+
 ## Build and tests
 
 Use CPython 3.11 or later with Rust 1.85 or later. Run inside a fresh
