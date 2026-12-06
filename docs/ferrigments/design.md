@@ -24,16 +24,21 @@ can fall back to escaped source without emitting partial highlighting.
 
 ## Python loop limits
 
-Each explicit Python `while` in `pygments/` advances a counter before running
-its body. Use the input length, token depth or queue length when that gives a
-bound. The two core lexer loops allow extra iterations for legitimate empty
-matches and state changes. Every counter has a hard ceiling of 16,777,216
-iterations, including where the length of a stream is unknown.
+We used Python's abstract syntax tree (AST) to find every `while` in
+`pygments/`, then read each loop to see what made it advance or stop. For
+example, a loop that removes one item per pass can use the starting queue
+length. The Wikitext scanner can use the length of the text it scans, plus
+one last attempt to find the delimiter. The core lexer loops need extra
+room because a rule can change states without consuming a character.
 
-These counters run even without a regex budget. Exhaustion raises the same
-`RegexBudgetExceeded` exception and does not spend regex ticks. A counter
-limits iterations of its loop. It does not impose a deadline on a loop body
-or on the whole highlighting call.
+Each loop calls `next()` on a counter before running its body. The helper
+caps all counters at 16,777,216 iterations and uses that limit for streams
+whose length is unknown. The AST test checks that new `while` loops also
+start with a counter check.
+
+The counters work even when no regex budget is active. Running out raises
+`RegexBudgetExceeded` and leaves the regex tick balance alone. The limit
+counts loop iterations. A single iteration can still take time.
 
 ## Regex engine
 
@@ -52,10 +57,18 @@ back and try again. Ferrigments gives each match in the Rust engine
 4 MiB for that work, including any nested matches. Change the limit
 with `RegexBudget(steps, max_match_bytes=...)`.
 
-If a match needs more memory, highlighting raises `RegexBudgetExceeded`,
-just as it does when it runs out of ticks. The limit covers memory used
-by the matcher while it works. Source text and highlighted output have
-their own memory costs.
+Rust gives us the pieces to do this. The matcher keeps its temporary data
+in `Vec`s. We wrap those vectors and use `Vec::capacity()` to count the space
+they hold, even if some slots are empty. Before calling `try_reserve_exact()`
+to grow a vector, we check that the old and new buffers can both fit. Moving
+the data can briefly require both. When a vector goes away, Rust calls
+its `Drop` implementation and we give those bytes back to the match.
+
+All those vectors share the same counter, including the ones created by a
+nested match. If a buffer cannot grow within the limit, PyO3 passes the
+error back to Python, where Ferrigments raises `RegexBudgetExceeded`.
+That is the same exception callers handle when they run out of ticks.
+Source text and highlighted output have their own memory costs.
 
 ## Build and tests
 
