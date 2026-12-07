@@ -13,6 +13,8 @@ Version 2.22.0
     syntax (``%var:~0,1%``) inside a token, and fix exponential backtracking
     on many caret escapes in an ``if`` operand (#3274)
   * MCSchema: Fix an infinite loop on a line starting with ``<!--``
+  * SPARQL, Turtle, ShExC: Avoid quadratic behavior on colonless
+    prefixed-name candidates (#3226)
 
 Version 2.21.0
 ---------------

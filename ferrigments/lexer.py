@@ -705,6 +705,10 @@ class RegexLexer(Lexer, metaclass=RegexLexerMeta):
     #: current one.
     tokens = {}
 
+    def _get_rule_matcher(self):
+        """Return the rule matcher for one token stream."""
+        return re.match_rules
+
     def get_tokens_unprocessed(self, text, stack=('root',)):
         """
         Split ``text`` into (tokentype, text) pairs.
@@ -715,10 +719,11 @@ class RegexLexer(Lexer, metaclass=RegexLexerMeta):
         tokendefs = self._tokens
         statestack = list(stack)
         statetokens = tokendefs[statestack[-1]]
+        match_rules = self._get_rule_matcher()
         loop_steps = _loop_steps(16 * len(text) + 1024)
         while 1:
             next(loop_steps)
-            for m, action, new_state in re.match_rules(statetokens, text, pos):
+            for m, action, new_state in match_rules(statetokens, text, pos):
                 if m:
                     if action is not None:
                         if type(action) is _TokenType:

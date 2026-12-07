@@ -17,7 +17,48 @@ from ferrigments.token import Keyword, Punctuation, String, Number, Operator, \
 __all__ = ['SparqlLexer', 'TurtleLexer', 'ShExCLexer']
 
 
-class SparqlLexer(RegexLexer):
+class _RdfLexer(RegexLexer):
+    """Regex lexer that skips impossible prefixed-name retries."""
+
+    def _get_rule_matcher(self):
+        root = self._tokens['root']
+        name_index = [pattern for pattern, *_ in self.tokens['root']].index(self.PNAME)
+        through_name = re.Rules(root[:name_index + 1])
+        after_name = re.Rules(root[name_index + 1:])
+        without_name = re.Rules(root[:name_index] + after_name)
+        prefix_run = re.compile(self.PN_PREFIX_RUN, self.flags).match
+        skip_until = 0
+
+        def match_rules(rules, text, pos):
+            nonlocal skip_until
+            if rules is not root or pos == len(text):
+                yield from re.match_rules(rules, text, pos)
+                return
+            if pos < skip_until:
+                yield from re.match_rules(without_name, text, pos)
+                return
+
+            # Only ASCII letters can start a nonempty prefix.
+            first = text[pos]
+            if first.isascii() and not first.isalpha():
+                yield from re.match_rules(root, text, pos)
+                return
+
+            # Only remember a failed prefix after the higher-priority rules
+            # and the prefixed-name rule have both failed.
+            match = next(re.match_rules(through_name, text, pos), None)
+            if match is not None:
+                yield match
+                return
+            run = prefix_run(text, pos)
+            if run is not None:
+                skip_until = run.end()
+            yield from re.match_rules(after_name, text, pos)
+
+        return match_rules
+
+
+class SparqlLexer(_RdfLexer):
     """
     Lexer for SPARQL query language.
     """
@@ -75,6 +116,8 @@ class SparqlLexer(RegexLexer):
 
     PN_PREFIX = PN_CHARS_BASE + '(?:[' + PN_CHARS_GRP + '.]*' + PN_CHARS + ')?'
 
+    PN_PREFIX_RUN = PN_CHARS_BASE + '[' + PN_CHARS_GRP + '.]*'
+
     VARNAME = '[0-9' + PN_CHARS_U_GRP + '][' + PN_CHARS_U_GRP + \
               '0-9\u00b7\u0300-\u036f\u203f-\u2040]*'
 
@@ -87,6 +130,8 @@ class SparqlLexer(RegexLexer):
     PN_LOCAL = ('(?:[' + PN_CHARS_U_GRP + ':0-9' + ']|' + PLX + ')' +
                 '(?:(?:[' + PN_CHARS_GRP + '.:]|' + PLX + ')*(?:[' +
                 PN_CHARS_GRP + ':]|' + PLX + '))?')
+
+    PNAME = r'(' + PN_PREFIX + r')?(\:)(' + PN_LOCAL + r')?'
 
     EXPONENT = r'[eE][+-]?\d+'
 
@@ -110,8 +155,7 @@ class SparqlLexer(RegexLexer):
             #  # variables ::
             ('[?$]' + VARNAME, Name.Variable),
             # prefixed names ::
-            (r'(' + PN_PREFIX + r')?(\:)(' + PN_LOCAL + r')?',
-             bygroups(Name.Namespace, Punctuation, Name.Tag)),
+            (PNAME, bygroups(Name.Namespace, Punctuation, Name.Tag)),
             # function names ::
             (r'(?i)(str|lang|langmatches|datatype|bound|iri|uri|bnode|rand|abs|'
              r'ceil|floor|round|concat|strlen|ucase|lcase|encode_for_uri|'
@@ -175,7 +219,7 @@ class SparqlLexer(RegexLexer):
     }
 
 
-class TurtleLexer(RegexLexer):
+class TurtleLexer(_RdfLexer):
     """
     Lexer for Turtle data language.
     """
@@ -215,6 +259,8 @@ class TurtleLexer(RegexLexer):
 
     PN_PREFIX = PN_CHARS_BASE + '(?:[' + PN_CHARS_GRP + '.]*' + PN_CHARS + ')?'
 
+    PN_PREFIX_RUN = PN_CHARS_BASE + '[' + PN_CHARS_GRP + '.]*'
+
     HEX_GRP = '0-9A-Fa-f'
 
     HEX = '[' + HEX_GRP + ']'
@@ -232,6 +278,8 @@ class TurtleLexer(RegexLexer):
     PN_LOCAL = ('(?:[' + PN_CHARS_U_GRP + ':0-9' + ']|' + PLX + ')' +
                 '(?:(?:[' + PN_CHARS_GRP + '.:]|' + PLX + ')*(?:[' +
                 PN_CHARS_GRP + ':]|' + PLX + '))?')
+
+    PNAME = r'(' + PN_PREFIX + r')?(\:)(' + PN_LOCAL + r')?'
 
     patterns = {
         'PNAME_NS': r'((?:[a-zA-Z][\w-]*)?\:)',  # Simplified character range
@@ -257,8 +305,7 @@ class TurtleLexer(RegexLexer):
             (r'{IRIREF}'.format(**patterns), Name.Variable),
 
             # PrefixedName
-            (r'(' + PN_PREFIX + r')?(\:)(' + PN_LOCAL + r')?',
-             bygroups(Name.Namespace, Punctuation, Name.Tag)),
+            (PNAME, bygroups(Name.Namespace, Punctuation, Name.Tag)),
 
             # BlankNodeLabel
             (r'(_)(:)([' + PN_CHARS_U_GRP + r'0-9]([' + PN_CHARS_GRP + r'.]*' + PN_CHARS + ')?)',
@@ -320,7 +367,7 @@ class TurtleLexer(RegexLexer):
                 return 0.80
 
 
-class ShExCLexer(RegexLexer):
+class ShExCLexer(_RdfLexer):
     """
     Lexer for ShExC shape expressions language syntax.
     """
@@ -382,6 +429,8 @@ class ShExCLexer(RegexLexer):
 
     PN_PREFIX = PN_CHARS_BASE + '(?:[' + PN_CHARS_GRP + '.]*' + PN_CHARS + ')?'
 
+    PN_PREFIX_RUN = PN_CHARS_BASE + '[' + PN_CHARS_GRP + '.]*'
+
     PERCENT = '%' + HEX + HEX
 
     PN_LOCAL_ESC = r'\\' + PN_LOCAL_ESC_CHARS
@@ -391,6 +440,8 @@ class ShExCLexer(RegexLexer):
     PN_LOCAL = ('(?:[' + PN_CHARS_U_GRP + ':0-9' + ']|' + PLX + ')' +
                 '(?:(?:[' + PN_CHARS_GRP + '.:]|' + PLX + ')*(?:[' +
                 PN_CHARS_GRP + ':]|' + PLX + '))?')
+
+    PNAME = r'(' + PN_PREFIX + r')?(\:)(' + PN_LOCAL + r')?'
 
     EXPONENT = r'[eE][+-]?\d+'
 
@@ -411,8 +462,7 @@ class ShExCLexer(RegexLexer):
             # blank nodes ::
             ('(' + BLANK_NODE_LABEL + ')', Name.Label),
             # prefixed names ::
-            (r'(' + PN_PREFIX + r')?(\:)(' + PN_LOCAL + ')?',
-             bygroups(Name.Namespace, Punctuation, Name.Tag)),
+            (PNAME, bygroups(Name.Namespace, Punctuation, Name.Tag)),
             # boolean literals ::
             (r'(true|false)', Keyword.Constant),
             # double literals ::
