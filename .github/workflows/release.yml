@@ -23,6 +23,8 @@ concurrency:
 jobs:
   sdist:
     runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.commit.outputs.sha }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -43,6 +45,9 @@ jobs:
           if tag != f'v{version}':
               raise SystemExit(f'Tag {tag!r} must match package version {version!r}')
           PY
+      - name: Record the tagged commit
+        id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: PyO3/maturin-action@v1
         with:
           rust-toolchain: 1.85.0
@@ -53,6 +58,12 @@ jobs:
           name: sdist
           path: dist/*.tar.gz
           if-no-files-found: error
+
+  ci:
+    needs: sdist
+    uses: ./.github/workflows/ci.yml
+    with:
+      commit: ${{ needs.sdist.outputs.commit }}
 
   wheels:
     name: Wheel for ${{ matrix.platform }}
@@ -73,7 +84,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
+          ref: ${{ needs.sdist.outputs.commit }}
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
@@ -105,7 +116,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [sdist, wheels]
+    needs: [sdist, ci, wheels]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -121,7 +132,13 @@ jobs:
       - name: Publish distributions on GitHub
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$RELEASE_TAG" --verify-tag --notes-from-tag dist/*
+          TESTED_COMMIT: ${{ needs.sdist.outputs.commit }}
+        run: |
+          if [ "$(git rev-parse HEAD)" != "$TESTED_COMMIT" ]; then
+            echo "$RELEASE_TAG no longer points at the tested commit" >&2
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" --verify-tag --notes-from-tag dist/*
 
   publish-pypi:
     needs: publish

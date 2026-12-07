@@ -114,8 +114,9 @@ has its own upstream and update steps.
 Ferrigments owns `.github/workflows/`. Preserve that directory on upstream
 merges. CI runs both Python test suites, Rust tests, and lint checks.
 
-Update the distribution version, wait for CI on the release commit to pass,
-and push a matching annotated tag with the release notes. The workflow
-builds a source distribution and CPython stable-ABI wheels for Linux, macOS,
-and Windows on x86-64 and ARM64, then publishes them on GitHub Releases.
+Update the distribution version and push a matching annotated tag with the
+release notes. The release workflow runs CI on the tagged commit and builds
+a source distribution and CPython stable-ABI wheels for Linux, macOS, and
+Windows on x86-64 and ARM64. It publishes the distributions on GitHub
+Releases after CI and the builds pass. Publishing to PyPI requires approval.
 To start the workflow manually, run Release from `main` with the existing tag.
