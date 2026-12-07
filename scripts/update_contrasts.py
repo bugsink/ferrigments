@@ -12,7 +12,7 @@ import sys
 
 # always prefer Pygments from source if exists
 srcpath = os.path.join(os.path.dirname(__file__), "..")
-if os.path.isdir(os.path.join(srcpath, "pygments")):
+if os.path.isdir(os.path.join(srcpath, "ferrigments")):
     sys.path.insert(0, srcpath)
 
 import tests.contrast.test_contrasts # noqa: E402

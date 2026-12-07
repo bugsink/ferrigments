@@ -37,7 +37,7 @@ match can fall back to escaped source without emitting partial output.
 ## Python loop limits
 
 We used Python's abstract syntax tree (AST) to find every `while` in
-`pygments/`, then read each loop to see what made it advance or stop. For
+`ferrigments/`, then read each loop to see what made it advance or stop. For
 example, a loop that removes one item per pass can use the starting queue
 length. The Wikitext scanner can use the length of the text it scans, plus
 one last attempt to find the delimiter. The core lexer loops need extra

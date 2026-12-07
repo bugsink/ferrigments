@@ -1,8 +1,8 @@
 import unittest
 import textwrap
 
-from pygments.lexers import GraphQLLexer
-from pygments.token import (
+from ferrigments.lexers import GraphQLLexer
+from ferrigments.token import (
     Error,
     Keyword,
     Name,

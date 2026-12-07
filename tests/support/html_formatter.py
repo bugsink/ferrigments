@@ -1,4 +1,4 @@
-from pygments.formatters import HtmlFormatter
+from ferrigments.formatters import HtmlFormatter
 
 
 class HtmlFormatterWrapper(HtmlFormatter):

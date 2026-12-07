@@ -20,5 +20,5 @@ venv/
 .DS_Store
 
 /target/
-/pygments/_ferrig*ments*.so
-/pygments/_ferrig*ments*.pyd
+/ferrigments/_ferrig*ments*.so
+/ferrigments/_ferrig*ments*.pyd

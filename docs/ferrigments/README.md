@@ -3,13 +3,13 @@
 Ferrigments is a Pygments fork with opt-in in-process work budgets for
 syntax highlighting. Install it with `pip install ferrigments` or download
 a wheel from [GitHub Releases](https://github.com/bugsink/ferrigments/releases).
-Both distributions install the `pygments` module and `pygmentize` command.
-Use a virtual environment with only one of them installed.
+Ferrigments provides the `ferrigments` import and command. It can be installed
+in the same environment as Pygments.
 
 ```python
-from pygments import RegexBudget, RegexBudgetExceeded, highlight, regex_budget
-from pygments.formatters import HtmlFormatter
-from pygments.lexers import get_lexer_by_name
+from ferrigments import RegexBudget, RegexBudgetExceeded, highlight, regex_budget
+from ferrigments.formatters import HtmlFormatter
+from ferrigments.lexers import get_lexer_by_name
 
 source = "message = 'hello'"
 balance = RegexBudget(3_000_000)

@@ -8,9 +8,9 @@
 
 import pytest
 
-from pygments.lexers.markup import (
+from ferrigments.lexers.markup import (
     MarkdownLexer, RstLexer, TexLexer, TiddlyWiki5Lexer)
-from pygments.token import Name, Operator
+from ferrigments.token import Name, Operator
 
 
 def assert_token_offsets(lexer, text):

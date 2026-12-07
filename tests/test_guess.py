@@ -10,14 +10,14 @@ from pathlib import Path
 
 import pytest
 
-from pygments.lexers import (
+from ferrigments.lexers import (
     _fn_matches,
     find_lexer_class_by_name,
     get_lexer_by_name,
     guess_lexer,
 )
-from pygments.lexers.basic import CbmBasicV2Lexer
-from pygments.lexers.ecl import ECLLexer
+from ferrigments.lexers.basic import CbmBasicV2Lexer
+from ferrigments.lexers.ecl import ECLLexer
 
 TESTDIR = Path(__file__).resolve().parent
 

@@ -1,9 +1,9 @@
 import pytest
 
-from pygments.lexers.templates import JavascriptDjangoLexer, MasonLexer, \
+from ferrigments.lexers.templates import JavascriptDjangoLexer, MasonLexer, \
     SqlJinjaLexer, VelocityLexer
 
-from pygments.token import Comment
+from ferrigments.token import Comment
 
 
 @pytest.fixture(scope="module")

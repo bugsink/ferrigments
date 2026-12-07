@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pytest
 
-import pygments
-from pygments import RegexBudgetExceeded, _loop_limits, lex
-from pygments.lexers import get_lexer_by_name
+import ferrigments
+from ferrigments import RegexBudgetExceeded, _loop_limits, lex
+from ferrigments.lexers import get_lexer_by_name
 
 
 @pytest.mark.parametrize('budget', [None, 100_000])
@@ -16,7 +16,7 @@ def test_loop_limit_raises_the_highlighting_error(monkeypatch, budget):
 
 
 def test_while_loops_spend_a_step_before_running_the_body():
-    for path in Path(pygments.__file__).parent.rglob('*.py'):
+    for path in Path(ferrigments.__file__).parent.rglob('*.py'):
         tree = ast.parse(path.read_bytes(), str(path))
         parents = {child: parent for parent in ast.walk(tree)
                    for child in ast.iter_child_nodes(parent)}

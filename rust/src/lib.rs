@@ -7,7 +7,7 @@ use pyo3::prelude::*;
 
 pyo3::create_exception!(_ferrigments, BudgetExceeded, PyTimeoutError);
 
-#[pyclass(module = "pygments._ferrigments")]
+#[pyclass(module = "ferrigments._ferrigments")]
 struct Budget {
     #[pyo3(get)]
     remaining: u64,

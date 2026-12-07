@@ -8,8 +8,8 @@
 
 from pytest import raises
 
-from pygments.lexer import using, bygroups, this, RegexLexer
-from pygments.token import String, Text, Keyword
+from ferrigments.lexer import using, bygroups, this, RegexLexer
+from ferrigments.token import String, Text, Keyword
 
 
 class MyLexer(RegexLexer):

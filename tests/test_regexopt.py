@@ -1,5 +1,5 @@
 """
-    Tests for pygments.regexopt
+    Tests for ferrigments.regexopt
     ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
     :copyright: Copyright 2006-present by the Pygments team, see AUTHORS.
@@ -10,7 +10,7 @@ import re
 import random
 from itertools import combinations_with_replacement
 
-from pygments.regexopt import regex_opt
+from ferrigments.regexopt import regex_opt
 
 ALPHABET = ['a', 'b', 'c', 'd', 'e']
 

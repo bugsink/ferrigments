@@ -13,16 +13,16 @@ from pathlib import Path
 import sys
 
 top_src_dir = Path(__file__).parent.parent
-pygments_package = top_src_dir / 'pygments'
-sys.path.insert(0, str(pygments_package.parent.resolve()))
+ferrigments_package = top_src_dir / 'ferrigments'
+sys.path.insert(0, str(ferrigments_package.parent.resolve()))
 
-from pygments.util import docstring_headline # noqa: E402
+from ferrigments.util import docstring_headline # noqa: E402
 
 def main():
     for key in ['lexers', 'formatters', 'styles']:
         lines = []
-        for file in (pygments_package / key).glob('[!_]*.py'):
-            module_name = '.'.join(file.relative_to(pygments_package.parent).with_suffix('').parts)
+        for file in (ferrigments_package / key).glob('[!_]*.py'):
+            module_name = '.'.join(file.relative_to(ferrigments_package.parent).with_suffix('').parts)
             print(module_name)
             module = import_module(module_name)
             for obj_name in module.__all__:
@@ -47,7 +47,7 @@ def main():
 {new_dict}
 }}
 '''
-        (pygments_package / key / '_mapping.py').write_text(content, encoding='utf8')
+        (ferrigments_package / key / '_mapping.py').write_text(content, encoding='utf8')
         print(f'=== {len(lines)} {key} processed.')
 
 if __name__ == '__main__':

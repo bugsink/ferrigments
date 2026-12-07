@@ -9,14 +9,14 @@
 import re
 from io import StringIO
 
-from pygments.lexers.sql import PlPgsqlLexer
-from pygments.formatters import TerminalFormatter, Terminal256Formatter, \
+from ferrigments.lexers.sql import PlPgsqlLexer
+from ferrigments.formatters import TerminalFormatter, Terminal256Formatter, \
     HtmlFormatter, LatexFormatter
 
-from pygments.style import Style
-from pygments.token import Token
-from pygments.lexers import Python3Lexer
-from pygments import highlight
+from ferrigments.style import Style
+from ferrigments.token import Token
+from ferrigments.lexers import Python3Lexer
+from ferrigments import highlight
 
 DEMO_TEXT = '''\
 -- comment

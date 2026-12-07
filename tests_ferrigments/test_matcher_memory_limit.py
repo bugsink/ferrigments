@@ -1,7 +1,7 @@
 import pytest
 
-from pygments import RegexBudget, RegexBudgetExceeded, _re, lex, regex_budget
-from pygments.lexers import get_lexer_by_name
+from ferrigments import RegexBudget, RegexBudgetExceeded, _re, lex, regex_budget
+from ferrigments.lexers import get_lexer_by_name
 
 
 def test_memory_limit_preserves_the_step_balance_and_reports_exhaustion():

@@ -8,9 +8,9 @@
 
 import re
 
-from pygments import highlight
-from pygments.formatters import PangoMarkupFormatter
-from pygments.lexers import JavascriptLexer
+from ferrigments import highlight
+from ferrigments.formatters import PangoMarkupFormatter
+from ferrigments.lexers import JavascriptLexer
 
 INPUT = r"""
 function foobar(a, b) {

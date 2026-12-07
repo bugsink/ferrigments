@@ -10,7 +10,7 @@ import copy
 
 import pytest
 
-from pygments import token
+from ferrigments import token
 
 
 def test_tokentype():

@@ -8,8 +8,8 @@
 
 import sys
 
-from pygments.lexers import get_all_lexers, find_lexer_class
-from pygments.lexer import Lexer
+from ferrigments.lexers import get_all_lexers, find_lexer_class
+from ferrigments.lexer import Lexer
 
 import argparse
 

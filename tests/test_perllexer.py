@@ -10,8 +10,8 @@ import time
 
 import pytest
 
-from pygments.token import Keyword, Name, String, Text
-from pygments.lexers.perl import PerlLexer
+from ferrigments.token import Keyword, Name, String, Text
+from ferrigments.lexers.perl import PerlLexer
 
 
 @pytest.fixture(scope='module')

@@ -6,7 +6,7 @@
     :license: BSD, see LICENSE for details.
 """
 
-from pygments import modeline
+from ferrigments import modeline
 
 
 def test_modelines():

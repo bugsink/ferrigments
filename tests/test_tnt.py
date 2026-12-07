@@ -8,8 +8,8 @@
 
 import pytest
 
-from pygments.lexers.tnt import TNTLexer
-from pygments.token import Text, Operator, Keyword, Name, Number, \
+from ferrigments.lexers.tnt import TNTLexer
+from ferrigments.token import Text, Operator, Keyword, Name, Number, \
     Punctuation, Error
 
 

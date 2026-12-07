@@ -14,11 +14,11 @@ from os import path
 
 import pytest
 
-from pygments.formatters import HtmlFormatter, NullFormatter
-from pygments.lexers import PythonLexer
-from pygments.style import Style
-from pygments.token import Name, Token
-from pygments.util import html_escape
+from ferrigments.formatters import HtmlFormatter, NullFormatter
+from ferrigments.lexers import PythonLexer
+from ferrigments.style import Style
+from ferrigments.token import Name, Token
+from ferrigments.util import html_escape
 
 TESTDIR = path.dirname(path.abspath(__file__))
 TESTFILE = path.join(TESTDIR, 'test_html_formatter.py')

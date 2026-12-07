@@ -6,8 +6,8 @@
     :license: BSD, see LICENSE for details.
 """
 
-from pygments.lexer import RegexLexer, inherit
-from pygments.token import Text
+from ferrigments.lexer import RegexLexer, inherit
+from ferrigments.token import Text
 
 
 class One(RegexLexer):

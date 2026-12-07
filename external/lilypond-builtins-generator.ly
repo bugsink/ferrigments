@@ -5,11 +5,11 @@
 #(use-modules (ice-9 receive)
               (ice-9 regex))
 
-#(define port (open-output-file "../pygments/lexers/_lilypond_builtins.py"))
+#(define port (open-output-file "../ferrigments/lexers/_lilypond_builtins.py"))
 
 #(define output-preamble
    "\"\"\"
-    pygments.lexers._lilypond_builtins
+    ferrigments.lexers._lilypond_builtins
     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
     LilyPond builtins.

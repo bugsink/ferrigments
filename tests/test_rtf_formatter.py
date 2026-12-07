@@ -11,11 +11,11 @@ import itertools
 import re
 import pytest
 
-from pygments.formatters import RtfFormatter
-from pygments.lexers import CppLexer, PythonLexer
-from pygments.lexers.special import TextLexer
-from pygments.style import _ansimap, Style
-from pygments.token import Name, String, Token
+from ferrigments.formatters import RtfFormatter
+from ferrigments.lexers import CppLexer, PythonLexer
+from ferrigments.lexers.special import TextLexer
+from ferrigments.style import _ansimap, Style
+from ferrigments.token import Name, String, Token
 
 foot = r'\par' '\n' r'}' + '\n'
 
@@ -322,7 +322,7 @@ def test_lineno_color_style_specify_hex():
 def test_lineno_color_style_specify_inherit():
     class TestStyle(Style):
         name = 'rtf_formatter_test'
-        line_number_color = "inherit" # Default from pygments/style.py
+        line_number_color = "inherit" # Default from ferrigments/style.py
 
     t = 'line1\nline2\n'
     options = dict(linenos=True,
@@ -342,7 +342,7 @@ def test_lineno_color_style_specify_inherit():
 def test_lineno_color_from_cli_option():
     class TestStyle(Style):
         name = 'rtf_formatter_test'
-        line_number_color = "#123456" # Default from pygments/style.py
+        line_number_color = "#123456" # Default from ferrigments/style.py
 
     option_color = "112233"
     t = 'line1\nline2\n'

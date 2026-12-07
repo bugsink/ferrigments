@@ -35,7 +35,7 @@ local(f) = file("_lasso_builtins-9.py")
 #f->openTruncate
 #f->writeString('# -*- coding: utf-8 -*-
 """
-    pygments.lexers._lasso_builtins
+    ferrigments.lexers._lasso_builtins
     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
     Built-in Lasso types, traits, methods, and members.

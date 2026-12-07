@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "ferrigments"
-version = "2.21.0.post2"
+version = "2.21.0.post3"
 requires-python = ">=3.11"
 license = "BSD-2-Clause AND MIT AND CNRI-Python"
 license-files = ["AUTHORS", "LICENSE", "licenses/**/LICENSE*", "rust/vendor/rustpython-sre/LICENSE*"]
@@ -45,11 +45,11 @@ Repository = "https://github.com/bugsink/ferrigments"
 "Pygments documentation" = "https://pygments.org/docs"
 
 [project.scripts]
-pygmentize = "pygments.cmdline:main"
+ferrigments = "ferrigments.cmdline:main"
 
 [tool.maturin]
 python-source = "."
-module-name = "pygments._ferrigments"
+module-name = "ferrigments._ferrigments"
 include = [
     { path = "docs/ferrigments/**", format = "sdist" },
     { path = "licenses/README.md", format = "sdist" },

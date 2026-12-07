@@ -44,7 +44,7 @@ import pathlib
 import re
 import sys
 
-from pygments import token, lexers
+from ferrigments import token, lexers
 
 
 def lookup_all_lexers():
@@ -74,7 +74,7 @@ def fetch_lexer_sources():
     Return the source code of all lexers as a dictionary, mapping filenames
     to a list of lines.
     """
-    lexer_dir = pathlib.Path(__file__).parent / "../pygments/lexers"
+    lexer_dir = pathlib.Path(__file__).parent / "../ferrigments/lexers"
     lexer_dir = lexer_dir.resolve()
     lexer_sources = {
         fn: fn.read_text(encoding='utf-8').splitlines(keepends=False)

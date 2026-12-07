@@ -36,10 +36,10 @@
 
 import sys
 
-from pygments import highlight
-from pygments.lexers import get_lexer_by_name, get_lexer_for_filename, TextLexer
-from pygments.formatters import HtmlFormatter
-from pygments.util import ClassNotFound
+from ferrigments import highlight
+from ferrigments.lexers import get_lexer_by_name, get_lexer_for_filename, TextLexer
+from ferrigments.formatters import HtmlFormatter
+from ferrigments.util import ClassNotFound
 
 
 # Options

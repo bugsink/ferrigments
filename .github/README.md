@@ -1,7 +1,7 @@
 # Ferrigments
 
 Ferrigments is a Pygments fork with opt-in in-process regex budgets for syntax highlighting.
-It provides the `pygments` import and the `pygmentize` command.
+It provides the `ferrigments` import and command.
 
 - [Install and use Ferrigments](../docs/ferrigments/README.md)
 - [Download wheels and source releases](https://github.com/bugsink/ferrigments/releases)

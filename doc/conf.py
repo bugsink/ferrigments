@@ -13,10 +13,10 @@ import glob
 sys.path.insert(0, os.path.abspath('..'))
 
 # ruff: noqa: E402
-import pygments
-import pygments.formatters
-import pygments.lexers
-import pygments.styles
+import ferrigments
+import ferrigments.formatters
+import ferrigments.lexers
+import ferrigments.styles
 import tests.contrast.test_contrasts as test_contrasts
 
 # -- General configuration -----------------------------------------------------
@@ -26,7 +26,7 @@ import tests.contrast.test_contrasts as test_contrasts
 
 # Add any Sphinx extension module names here, as strings. They can be extensions
 # coming with Sphinx (named 'sphinx.ext.*') or your custom ones.
-extensions = ['sphinx.ext.autodoc', 'sphinx.ext.intersphinx', 'pygments.sphinxext']
+extensions = ['sphinx.ext.autodoc', 'sphinx.ext.intersphinx', 'ferrigments.sphinxext']
 
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ['_templates']
@@ -49,7 +49,7 @@ copyright = '2006-2024, Georg Brandl and Pygments contributors'
 # built documents.
 #
 # The short X.Y version.
-version = pygments.__version__
+version = ferrigments.__version__
 # The full version, including alpha/beta/rc tags.
 release = version
 
@@ -220,7 +220,7 @@ latex_documents = [
 # One entry per manual page. List of tuples
 # (source start file, name, description, authors, manual section).
 man_pages = [
-    ('docs/index', 'pygments', 'Pygments Documentation',
+    ('docs/index', 'ferrigments', 'Pygments Documentation',
      ['Pygments authors'], 1)
 ]
 
@@ -231,37 +231,37 @@ man_pages = [
 # Example configuration for intersphinx: refer to the Python standard library.
 #intersphinx_mapping = {'http://docs.python.org/': None}
 
-rst_prolog = f'.. |language_count| replace:: {len(list(pygments.lexers.get_all_lexers()))}'
+rst_prolog = f'.. |language_count| replace:: {len(list(ferrigments.lexers.get_all_lexers()))}'
 
 def pg_context(app, pagename, templatename, ctx, event_arg):
     # casting string to bool doesn't work, we'll use 0 to disable
     ctx['demo_active'] = os.environ.get('WEBSITE_BUILD')  != '0'
 
     if pagename == 'demo':
-        ctx['lexers'] = sorted(pygments.lexers.get_all_lexers(plugins=False), key=lambda x: x[0].lower())
+        ctx['lexers'] = sorted(ferrigments.lexers.get_all_lexers(plugins=False), key=lambda x: x[0].lower())
         # We need the wheel name for the demo to work, and we don't want to pass
         # the version in here, so we just glob any wheel as there's only one
-        ctx['wheel_filename'] = os.path.basename(glob.glob('_build/wheel/pygments-*.whl')[0])
+        ctx['wheel_filename'] = os.path.basename(glob.glob('_build/wheel/ferrigments-*.whl')[0])
 
     if pagename in ('styles', 'demo'):
         with open('examples/example.py', encoding='utf-8') as f:
             html = f.read()
-        lexer = pygments.lexers.get_lexer_for_filename('example.py')
+        lexer = ferrigments.lexers.get_lexer_for_filename('example.py')
         min_contrasts = test_contrasts.min_contrasts()
         ctx['styles_aa'] = []
         ctx['styles_sub_aa'] = []
         # Use STYLE_MAP directly so we don't get plugins as with get_all_styles().
-        for style in pygments.styles.STYLE_MAP:
-            if not pygments.styles.get_style_by_name(style).web_style_gallery_exclude:
+        for style in ferrigments.styles.STYLE_MAP:
+            if not ferrigments.styles.get_style_by_name(style).web_style_gallery_exclude:
                 aa = min_contrasts[style] >= test_contrasts.WCAG_AA_CONTRAST
-                bg_r, bg_g, bg_b = test_contrasts.hex2rgb(pygments.styles.get_style_by_name(style).background_color)
+                bg_r, bg_g, bg_b = test_contrasts.hex2rgb(ferrigments.styles.get_style_by_name(style).background_color)
                 ctx['styles_aa' if aa else 'styles_sub_aa'].append(
                     dict(
                         name=style,
-                        html=pygments.highlight(
+                        html=ferrigments.highlight(
                             html,
                             lexer,
-                            pygments.formatters.HtmlFormatter(noclasses=True, style=style),
+                            ferrigments.formatters.HtmlFormatter(noclasses=True, style=style),
                         ),
                         # from https://en.wikipedia.org/wiki/Relative_luminance
                         bg_luminance=(0.2126*bg_r + 0.7152*bg_g + 0.0722*bg_b)

@@ -6,12 +6,12 @@
     :license: BSD, see LICENSE for details.
 """
 
-from pygments import highlight
-from pygments.lexer import RegexLexer
-from pygments.lexers import PythonLexer
-from pygments.style import Style
-from pygments.token import Token
-from pygments.formatters import GroffFormatter
+from ferrigments import highlight
+from ferrigments.lexer import RegexLexer
+from ferrigments.lexers import PythonLexer
+from ferrigments.style import Style
+from ferrigments.token import Token
+from ferrigments.formatters import GroffFormatter
 
 
 # FIXME: more thorough tests

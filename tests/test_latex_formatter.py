@@ -14,10 +14,10 @@ from textwrap import dedent
 
 import pytest
 
-from pygments.formatters import LatexFormatter
-from pygments.formatters.latex import LatexEmbeddedLexer
-from pygments.lexers import PythonLexer, PythonConsoleLexer
-from pygments.token import Token
+from ferrigments.formatters import LatexFormatter
+from ferrigments.formatters.latex import LatexEmbeddedLexer
+from ferrigments.lexers import PythonLexer, PythonConsoleLexer
+from ferrigments.token import Token
 
 TESTDIR = path.dirname(path.abspath(__file__))
 TESTFILE = path.join(TESTDIR, 'test_latex_formatter.py')
@@ -113,7 +113,7 @@ def test_embedded_lexer_inherits_options():
     # input-preprocessing options such as `stripnl`. Previously the wrapper
     # was built with default options, so `stripnl=False` was ignored and
     # leading/trailing blank lines were stripped anyway.
-    from pygments.lexers.special import TextLexer
+    from ferrigments.lexers.special import TextLexer
 
     inner = TextLexer(stripnl=False)
     wrapped = LatexEmbeddedLexer('|', '|', inner)

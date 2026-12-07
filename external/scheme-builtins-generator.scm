@@ -7,11 +7,11 @@
 ;; since Scheme builtin function names tend to be rather specific,
 ;; this should not be a significant problem.
 
-(define port (open-output-file "../pygments/lexers/_scheme_builtins.py"))
+(define port (open-output-file "../ferrigments/lexers/_scheme_builtins.py"))
 
 (display
    "\"\"\"
-    pygments.lexers._scheme_builtins
+    ferrigments.lexers._scheme_builtins
     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
     Scheme builtins.

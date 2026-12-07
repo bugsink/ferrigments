@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-import pygments
-from pygments import RegexBudget, RegexBudgetExceeded, _re, highlight, lex, regex_budget
-from pygments.formatters import HtmlFormatter
-from pygments.lexers import _iter_lexerclasses, get_lexer_by_name
+import ferrigments
+from ferrigments import RegexBudget, RegexBudgetExceeded, _re, highlight, lex, regex_budget
+from ferrigments.formatters import HtmlFormatter
+from ferrigments.lexers import _iter_lexerclasses, get_lexer_by_name
 
 
 FRAMES = [
@@ -118,7 +118,7 @@ def test_every_builtin_lexer_can_run_in_budget_context():
 
 def test_pygments_imports_the_metered_regex_adapter():
     allowed = {'_re.py', 'regexopt.py'}
-    root = Path(pygments.__file__).parent
+    root = Path(ferrigments.__file__).parent
     for path in root.rglob('*.py'):
         for node in ast.walk(ast.parse(path.read_bytes(), str(path))):
             if isinstance(node, ast.Import):

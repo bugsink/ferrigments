@@ -17,15 +17,15 @@ import struct
 
 # always prefer Pygments from source if exists
 srcpath = os.path.join(os.path.dirname(__file__), '..')
-if os.path.isdir(os.path.join(srcpath, 'pygments')):
+if os.path.isdir(os.path.join(srcpath, 'ferrigments')):
     sys.path.insert(0, srcpath)
 
 # ruff: noqa: E402
-from pygments.lexer import ExtendedRegexLexer, LexerContext
-from pygments.lexers import get_lexer_by_name, find_lexer_class, \
+from ferrigments.lexer import ExtendedRegexLexer, LexerContext
+from ferrigments.lexers import get_lexer_by_name, find_lexer_class, \
     find_lexer_class_for_filename, guess_lexer
-from pygments.token import Error, Text, _TokenType
-from pygments.cmdline import _parse_options
+from ferrigments.token import Error, Text, _TokenType
+from ferrigments.cmdline import _parse_options
 
 
 class DebuggingRegexLexer(ExtendedRegexLexer):

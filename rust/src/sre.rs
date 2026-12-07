@@ -6,7 +6,7 @@ use pyo3::prelude::*;
 
 use crate::{Budget, BudgetExceeded};
 
-#[pyclass(module = "pygments._ferrigments", frozen)]
+#[pyclass(module = "ferrigments._ferrigments", frozen)]
 pub(crate) struct SreSubject {
     codepoints: Vec<u32>,
     unicode: BTreeMap<u32, UnicodeProperties>,
@@ -48,7 +48,7 @@ impl SreSubject {
     }
 }
 
-#[pyclass(module = "pygments._ferrigments", frozen)]
+#[pyclass(module = "ferrigments._ferrigments", frozen)]
 pub(crate) struct SrePattern {
     code: Vec<u32>,
     groups: usize,
@@ -118,7 +118,7 @@ impl SrePattern {
     }
 }
 
-#[pyclass(module = "pygments._ferrigments", frozen)]
+#[pyclass(module = "ferrigments._ferrigments", frozen)]
 pub(crate) struct SreRules(Vec<Py<SrePattern>>);
 
 #[pymethods]

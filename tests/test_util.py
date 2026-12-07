@@ -8,7 +8,7 @@
 
 from pytest import raises
 
-from pygments import util, console
+from ferrigments import util, console
 
 
 class FakeLexer:

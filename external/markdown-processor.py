@@ -30,9 +30,9 @@ import re
 from markdown.preprocessors import Preprocessor
 from markdown.extensions import Extension
 
-from pygments import highlight
-from pygments.formatters import HtmlFormatter
-from pygments.lexers import get_lexer_by_name, TextLexer
+from ferrigments import highlight
+from ferrigments.formatters import HtmlFormatter
+from ferrigments.lexers import get_lexer_by_name, TextLexer
 
 
 # Options

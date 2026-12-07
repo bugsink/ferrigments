@@ -8,8 +8,8 @@
 
 import pytest
 
-from pygments.token import Text, Whitespace
-from pygments.lexer import RegexLexer, default
+from ferrigments.token import Text, Whitespace
+from ferrigments.lexer import RegexLexer, default
 
 
 @pytest.fixture(scope='module')

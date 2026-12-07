@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from pygments import regex_budget
+from ferrigments import regex_budget
 
 
 class BudgetedGoldens:

@@ -870,8 +870,8 @@ class StyleWriter:
         out.write(f'    {self.name.title()} Colorscheme\n')
         out.write('    %s\n\n' % ('~' * (len(self.name) + 12)))
         out.write(f'    Converted by {SCRIPT_NAME}\n')
-        out.write('"""\nfrom pygments.style import Style\n')
-        out.write('from pygments.token import Token, {}\n\n'.format(', '.join(TOKEN_TYPES)))
+        out.write('"""\nfrom ferrigments.style import Style\n')
+        out.write('from ferrigments.token import Token, {}\n\n'.format(', '.join(TOKEN_TYPES)))
         out.write(f'class {self.name.title()}Style(Style):\n\n')
 
     def write(self, out):

@@ -1,9 +1,9 @@
 import bz2
 import gzip
 
-from pygments import highlight
-from pygments.formatters import HtmlFormatter, RawTokenFormatter
-from pygments.lexers import PythonLexer, RawTokenLexer
+from ferrigments import highlight
+from ferrigments.formatters import HtmlFormatter, RawTokenFormatter
+from ferrigments.lexers import PythonLexer, RawTokenLexer
 
 
 def test_raw_token():
@@ -72,7 +72,7 @@ def test_raw_token_error_color():
     # ``error_color`` wraps Error tokens in an ANSI color. The output stream is
     # binary, so the colorized line must stay bytes (regression test for the
     # ``str``/``bytes`` mix that crashed the formatter).
-    from pygments.console import codes
+    from ferrigments.console import codes
 
     out = highlight("$", PythonLexer(), RawTokenFormatter(error_color="red"))
     assert out == (

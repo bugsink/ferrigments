@@ -7,8 +7,8 @@
 """
 
 import pytest
-from pygments.token import Error, Name
-from pygments.lexers.ruby import RubyLexer
+from ferrigments.token import Error, Name
+from ferrigments.lexers.ruby import RubyLexer
 
 
 @pytest.fixture(scope='module')

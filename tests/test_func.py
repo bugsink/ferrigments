@@ -1,6 +1,6 @@
 import pytest
-from pygments.lexers.func import FuncLexer
-from pygments.token import Token, Name
+from ferrigments.lexers.func import FuncLexer
+from ferrigments.token import Token, Name
 
 @pytest.fixture(scope='module')
 def lexer_func():

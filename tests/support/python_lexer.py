@@ -1,6 +1,6 @@
-# pygments.lexers.python (as CustomLexer) for test_cmdline.py
+# ferrigments.lexers.python (as CustomLexer) for test_cmdline.py
 
-from pygments.lexers import PythonLexer
+from ferrigments.lexers import PythonLexer
 
 
 class CustomLexer(PythonLexer):
