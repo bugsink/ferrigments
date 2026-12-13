@@ -130,10 +130,6 @@ def test_random_input(cls):
 
 @pytest.mark.parametrize('cls', lexers._iter_lexerclasses(plugins=False))
 def test_lexer_options(cls):
-    if cls.__name__ == 'RawTokenLexer':
-        # this one is special
-        return
-
     # test that the basic options work
     def ensure(tokens, output):
         concatenated = ''.join(token[1] for token in tokens)

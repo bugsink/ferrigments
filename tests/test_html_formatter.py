@@ -436,10 +436,9 @@ def test_cssfile_is_escaped_in_link_href():
     assert '<title>a&amp;b</title>' in html
 
 
-def test_raw_token_name_and_text_render_as_data():
+def test_custom_token_name_and_text_render_as_data():
     from html.parser import HTMLParser
-    from ferrigments import highlight
-    from ferrigments.lexers.special import RawTokenLexer
+    from ferrigments import format
 
     class Spans(HTMLParser):
         def __init__(self):
@@ -455,7 +454,8 @@ def test_raw_token_name_and_text_render_as_data():
 
     formatter = HtmlFormatter(nowrap=True, debug_token_types=True)
     parser = Spans()
-    parser.feed(highlight('Token.Name.Type"&\t\'<sample>\'\n', RawTokenLexer(), formatter))
+    tokens = [(getattr(Name, 'Type"&'), '<sample>')]
+    parser.feed(format(tokens, formatter))
     parser.close()
     assert parser.elements == [('span', [('class', 'n n-Type"&'), ('title', 'Name.Type"&')])]
     assert ''.join(parser.text) == '<sample>\n'
