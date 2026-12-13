@@ -706,7 +706,7 @@ class HtmlFormatter(Formatter):
             special_line = sp and i % sp == 0
 
             if print_line:
-                line = '%*d' % (mw, i)
+                line = f'{i:{mw}d}'
                 if aln:
                     line = format_html('<a href="#{}-{}">{}</a>', anchor_name, i, line)
             else:
@@ -763,7 +763,7 @@ class HtmlFormatter(Formatter):
             special_line = sp and num % sp == 0
 
             if print_line:
-                line = '%*d' % (mw, num)
+                line = f'{num:{mw}d}'
             else:
                 line = ' ' * mw
 
@@ -869,7 +869,8 @@ class HtmlFormatter(Formatter):
         translate = self._translate_parts
 
         close_span = mark_safe('</span>')
-        lspan = ''
+        empty = mark_safe('')
+        lspan = empty
         line = []
         for ttype, value in tokensource:
             try:
@@ -882,16 +883,16 @@ class HtmlFormatter(Formatter):
                         css_style = self.class2style[css_style][0]
                         cspan = format_html('<span style="{}"{}>', css_style, title)
                     else:
-                        cspan = ''
+                        cspan = empty
                 else:
                     css_class = self._get_css_classes(ttype)
                     if css_class:
                         cspan = format_html('<span class="{}"{}>', css_class, title)
                     else:
-                        cspan = ''
+                        cspan = empty
                 span_openers[ttype] = cspan
 
-            parts = translate(_plain_text(value))
+            parts = translate(value if type(value) is str else _plain_text(value))
 
             if tagsfile and ttype in Token.Name:
                 filename, linenumber = self._lookup_ctag(value)
@@ -918,10 +919,10 @@ class HtmlFormatter(Formatter):
                                          (cspan and close_span), lsep))
                         else:  # both are the same, or the current part was empty
                             line.extend((part, (lspan and close_span), lsep))
-                        yield 1, safe_join('', line)
+                        yield 1, safe_join(empty, line)
                         line = []
                     elif part:
-                        yield 1, safe_join('', (cspan, part, (cspan and close_span), lsep))
+                        yield 1, safe_join(empty, (cspan, part, (cspan and close_span), lsep))
                     else:
                         yield 1, lsep
             # for the last line
@@ -939,7 +940,7 @@ class HtmlFormatter(Formatter):
 
         if line:
             line.extend(((lspan and close_span), lsep))
-            yield 1, safe_join('', line)
+            yield 1, safe_join(empty, line)
 
     def _lookup_ctag(self, token):
         entry = ctags.TagEntry()

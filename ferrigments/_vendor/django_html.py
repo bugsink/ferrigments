@@ -17,6 +17,8 @@ class SafeString(str):
         return self
 
     def __add__(self, rhs):
+        if not isinstance(rhs, str):
+            return NotImplemented
         value = super().__add__(rhs)
         if isinstance(rhs, SafeString):
             return SafeString(value)
