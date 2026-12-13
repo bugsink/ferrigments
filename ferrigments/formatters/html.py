@@ -12,7 +12,6 @@ import functools
 import os
 import sys
 import os.path
-from html import escape as _escape
 
 from ferrigments.formatter import Formatter
 from ferrigments.formatters._html import conditional_escape, format_html, mark_safe, safe_join
@@ -848,14 +847,8 @@ class HtmlFormatter(Formatter):
 
     @functools.lru_cache(maxsize=100)
     def _translate_parts(self, value):
-        """HTML-escape a value and split it by newlines.
-
-        ``quote=False`` is intentional: token values are emitted as element
-        text content (inside ``<span>``/``<pre>``), where ``"`` and ``'`` do
-        not need escaping.  Skipping those two replacements is measurably
-        faster on the per-token hot path.
-        """
-        return tuple(mark_safe(_escape(part, quote=False)) for part in value.split('\n'))
+        """Split plain token text into escaped HTML fragments."""
+        return tuple(conditional_escape(part) for part in value.split('\n'))
 
     def _format_lines(self, tokensource):
         """

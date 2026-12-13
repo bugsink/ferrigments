@@ -37,28 +37,14 @@ def test_correct_output():
     nfmt.format(tokensource, noutfile)
 
     stripped_html = re.sub('<.*?>', '', houtfile.getvalue())
-    # The formatter escapes token values as element text content, where the
-    # quote characters do not need escaping (quote=False), so compare against
-    # text escaped the same way.
-    escaped_text = html_escape(noutfile.getvalue(), quote=False)
-    assert stripped_html == escaped_text
+    assert stripped_html == html_escape(noutfile.getvalue())
 
 
-def test_quotes_in_token_text_are_not_escaped():
-    # Token values are emitted as element text content, so " and ' are left
-    # as-is (html.escape(..., quote=False)); only &, < and > are escaped.
-    # This documents the behaviour introduced in PR #3185.
+def test_quotes_in_token_text_are_escaped():
     fmt = HtmlFormatter(nowrap=True)
     outfile = StringIO()
     fmt.format([(Token.Text, 'a "b" \'c\' & <d>\n')], outfile)
-    output = outfile.getvalue()
-
-    assert '"b"' in output       # double quotes stay literal
-    assert "'c'" in output       # single quotes stay literal
-    assert '&quot;' not in output
-    assert '&#x27;' not in output
-    assert '&amp;' in output      # ampersand is still escaped
-    assert '&lt;d&gt;' in output  # angle brackets are still escaped
+    assert outfile.getvalue() == 'a &quot;b&quot; &#x27;c&#x27; &amp; &lt;d&gt;\n'
 
 
 def test_external_css():
