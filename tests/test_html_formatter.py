@@ -324,6 +324,15 @@ def test_ctags_link_escapes_href(monkeypatch):
             '>hello</a>') in outfile.getvalue()
 
 
+def test_ctags_does_not_change_cached_token_text(monkeypatch):
+    fmt = HtmlFormatter(nowrap=True, tagurlformat='%(fname)s')
+    fmt.tagsfile = 'tags'
+    monkeypatch.setattr(fmt, '_lookup_ctag', lambda token: ('index', 1))
+    outfile = StringIO()
+    fmt.format([(Name, 'hello'), (Token.Text, 'hello')], outfile)
+    assert outfile.getvalue().count('<a href=') == 1
+
+
 def test_filename():
     optdict = dict(filename="test.py")
     outfile = StringIO()

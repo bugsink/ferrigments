@@ -878,6 +878,7 @@ class HtmlFormatter(Formatter):
                     filename, extension = os.path.splitext(filename)
                     url = self.tagurlformat % {'path': base, 'fname': filename,
                                                'fext': extension}
+                    parts = parts.copy()
                     parts[0] = "<a href=\"%s#%s-%d\">%s" % \
                         (html_escape(url), self.lineanchors, linenumber, parts[0])
                     parts[-1] = parts[-1] + "</a>"
