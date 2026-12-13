@@ -364,10 +364,11 @@ def test_debug_token_types():
     assert '<span class="n" title="Name">TESTDIR</span>' in html_debug_token_types
 
 
-def test_html_escape_attributes():
-    """Test that HTML special characters in formatter option values are properly escaped."""
-
+@pytest.mark.parametrize('linenos', [False, 'table'])
+def test_formatter_options_are_escaped_in_rendered_html(linenos):
     fmt = HtmlFormatter(
+        full=True,
+        linenos=linenos,
         cssclass='bad<script>',
         cssstyles='color: "&"',
         filename='<file\'>.py',
@@ -378,10 +379,25 @@ def test_html_escape_attributes():
         classprefix='pre"fix-',
         prestyles='color: "&"',
     )
-    # The same names can also be emitted into CSS selectors.
-    assert fmt.cssclass == 'bad<script>'
-    assert fmt.classprefix == 'pre"fix-'
+    outfile = StringIO()
+    fmt.format([(Token.Keyword, 'def\n')], outfile)
+    html = outfile.getvalue()
 
+    assert '<title>&lt;/title&gt;&lt;script&gt;</title>' in html
+    assert '<h2>&lt;/title&gt;&lt;script&gt;</h2>' in html
+    assert '<div class="bad&lt;script&gt;" style="color: &quot;&amp;&quot;">' in html
+    assert '<span class="filename">&lt;file&#x27;&gt;.py</span>' in html
+    assert '<pre style="color: &quot;&amp;&quot;">' in html
+    assert '<span id="span&amp;name-1">' in html
+    assert '<a id="anchor&quot;name-1" name="anchor&quot;name-1"' in html
+    assert '<span class="pre&quot;fix-k">def</span>&lt;br&gt;' in html
+    if linenos:
+        assert '<table class="bad&lt;script&gt;table">' in html
+    else:
+        assert 'href="#anchor&quot;name-1"' in html
+
+
+def test_none_formatter_options():
     fmt_none = HtmlFormatter(
         cssclass=None,
         cssstyles=None,
