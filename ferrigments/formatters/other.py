@@ -37,9 +37,7 @@ class RawTokenFormatter(Formatter):
     r"""
     Format tokens as a raw representation for storing token streams.
 
-    The format is ``tokentype<TAB>repr(tokenstring)\n``. The output can later
-    be converted to a token stream with the `RawTokenLexer`, described in the
-    :doc:`lexer list <lexers>`.
+    The format is ``tokentype<TAB>repr(tokenstring)\n``.
 
     Only two options are accepted:
 

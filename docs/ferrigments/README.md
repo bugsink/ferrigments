@@ -31,6 +31,10 @@ ticks and 210 ms to exhaust four million ticks, both medians. Bugsink's
 local integration uses three million ticks to leave room for load.
 Tune the starting balance for your own workload.
 
+Use `ferrigments -f raw` to inspect the token stream a lexer produces.
+Ferrigments omits Pygments' raw-token reader, which creates process-wide
+token types from names in its input.
+
 See [design and maintenance](design.md) for budget semantics, tests, and
 upstream merges. Pygments' original documentation lives in [doc/](../../doc).
 See [licenses](../../licenses/README.md) for inherited and bundled code.

@@ -33,3 +33,6 @@ Their source packages come from crates.io at the recorded versions.
 | [syn-3.0.10](syn-3.0.10/) | MIT OR Apache-2.0 |
 | [target-lexicon-0.13.6](target-lexicon-0.13.6/) | Apache-2.0 WITH LLVM-exception |
 | [unicode-ident-1.0.27](unicode-ident-1.0.27/) | (MIT OR Apache-2.0) AND Unicode-3.0 |
+
+The string-only HTML helpers in `ferrigments/_vendor/django_html.py` are
+adapted from Django 5.2.15 under its [BSD-3-Clause license](django/LICENSE).

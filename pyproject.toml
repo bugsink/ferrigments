@@ -6,7 +6,7 @@ build-backend = "maturin"
 name = "ferrigments"
 version = "2.21.0.post3"
 requires-python = ">=3.11"
-license = "BSD-2-Clause AND MIT AND CNRI-Python"
+license = "BSD-2-Clause AND BSD-3-Clause AND MIT AND CNRI-Python"
 license-files = ["AUTHORS", "LICENSE", "licenses/**/LICENSE*", "rust/vendor/rustpython-sre/LICENSE*"]
 authors = [
   {name = "Georg Brandl", email = "georg@python.org"}

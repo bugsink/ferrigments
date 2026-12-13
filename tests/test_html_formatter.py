@@ -37,28 +37,14 @@ def test_correct_output():
     nfmt.format(tokensource, noutfile)
 
     stripped_html = re.sub('<.*?>', '', houtfile.getvalue())
-    # The formatter escapes token values as element text content, where the
-    # quote characters do not need escaping (quote=False), so compare against
-    # text escaped the same way.
-    escaped_text = html_escape(noutfile.getvalue(), quote=False)
-    assert stripped_html == escaped_text
+    assert stripped_html == html_escape(noutfile.getvalue())
 
 
-def test_quotes_in_token_text_are_not_escaped():
-    # Token values are emitted as element text content, so " and ' are left
-    # as-is (html.escape(..., quote=False)); only &, < and > are escaped.
-    # This documents the behaviour introduced in PR #3185.
+def test_quotes_in_token_text_are_escaped():
     fmt = HtmlFormatter(nowrap=True)
     outfile = StringIO()
     fmt.format([(Token.Text, 'a "b" \'c\' & <d>\n')], outfile)
-    output = outfile.getvalue()
-
-    assert '"b"' in output       # double quotes stay literal
-    assert "'c'" in output       # single quotes stay literal
-    assert '&quot;' not in output
-    assert '&#x27;' not in output
-    assert '&amp;' in output      # ampersand is still escaped
-    assert '&lt;d&gt;' in output  # angle brackets are still escaped
+    assert outfile.getvalue() == 'a &quot;b&quot; &#x27;c&#x27; &amp; &lt;d&gt;\n'
 
 
 def test_external_css():
@@ -324,6 +310,15 @@ def test_ctags_link_escapes_href(monkeypatch):
             '>hello</a>') in outfile.getvalue()
 
 
+def test_ctags_does_not_change_cached_token_text(monkeypatch):
+    fmt = HtmlFormatter(nowrap=True, tagurlformat='%(fname)s')
+    fmt.tagsfile = 'tags'
+    monkeypatch.setattr(fmt, '_lookup_ctag', lambda token: ('index', 1))
+    outfile = StringIO()
+    fmt.format([(Name, 'hello'), (Token.Text, 'hello')], outfile)
+    assert outfile.getvalue().count('<a href=') == 1
+
+
 def test_filename():
     optdict = dict(filename="test.py")
     outfile = StringIO()
@@ -355,10 +350,11 @@ def test_debug_token_types():
     assert '<span class="n" title="Name">TESTDIR</span>' in html_debug_token_types
 
 
-def test_html_escape_attributes():
-    """Test that HTML special characters in formatter option values are properly escaped."""
-
+@pytest.mark.parametrize('linenos', [False, 'table'])
+def test_formatter_options_are_escaped_in_rendered_html(linenos):
     fmt = HtmlFormatter(
+        full=True,
+        linenos=linenos,
         cssclass='bad<script>',
         cssstyles='color: "&"',
         filename='<file\'>.py',
@@ -369,18 +365,25 @@ def test_html_escape_attributes():
         classprefix='pre"fix-',
         prestyles='color: "&"',
     )
-    assert fmt.cssclass == 'bad&lt;script&gt;'
-    assert fmt.cssstyles == 'color: &quot;&amp;&quot;'
-    assert fmt.filename == '&lt;file&#x27;&gt;.py'
-    assert fmt.lineseparator == '&lt;br&gt;'
-    assert fmt.lineanchors == 'anchor&quot;name'
-    assert fmt.linespans == 'span&amp;name'
-    assert fmt.title == '&lt;/title&gt;&lt;script&gt;'
-    assert fmt.classprefix == 'pre&quot;fix-'
-    assert fmt.prestyles == 'color: &quot;&amp;&quot;'
+    outfile = StringIO()
+    fmt.format([(Token.Keyword, 'def\n')], outfile)
+    html = outfile.getvalue()
 
-    """Test that None values for these options are handled gracefully."""
+    assert '<title>&lt;/title&gt;&lt;script&gt;</title>' in html
+    assert '<h2>&lt;/title&gt;&lt;script&gt;</h2>' in html
+    assert '<div class="bad&lt;script&gt;" style="color: &quot;&amp;&quot;">' in html
+    assert '<span class="filename">&lt;file&#x27;&gt;.py</span>' in html
+    assert '<pre style="color: &quot;&amp;&quot;">' in html
+    assert '<span id="span&amp;name-1">' in html
+    assert '<a id="anchor&quot;name-1" name="anchor&quot;name-1"' in html
+    assert '<span class="pre&quot;fix-k">def</span>&lt;br&gt;' in html
+    if linenos:
+        assert '<table class="bad&lt;script&gt;table">' in html
+    else:
+        assert 'href="#anchor&quot;name-1"' in html
 
+
+def test_none_formatter_options():
     fmt_none = HtmlFormatter(
         cssclass=None,
         cssstyles=None,
@@ -433,3 +436,70 @@ def test_cssfile_is_escaped_in_link_href():
         html = outfile.getvalue()
     assert 'a&amp;b.css" type="text/css">' in html
     assert '<title>a&amp;b</title>' in html
+
+
+def test_custom_token_name_and_text_render_as_data():
+    from html.parser import HTMLParser
+    from ferrigments import format
+
+    class Spans(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.elements = []
+            self.text = []
+
+        def handle_starttag(self, tag, attrs):
+            self.elements.append((tag, attrs))
+
+        def handle_data(self, data):
+            self.text.append(data)
+
+    formatter = HtmlFormatter(nowrap=True, debug_token_types=True)
+    parser = Spans()
+    tokens = [(getattr(Name, 'Type"&'), '<sample>')]
+    parser.feed(format(tokens, formatter))
+    parser.close()
+    assert parser.elements == [('span', [('class', 'n n-Type"&'), ('title', 'Name.Type"&')])]
+    assert ''.join(parser.text) == '<sample>\n'
+
+
+@pytest.mark.parametrize('linenos', [False, 'table'])
+def test_wrappers_must_mark_their_own_html(linenos):
+    from ferrigments import highlight
+    from ferrigments.formatters.html import format_html
+    from ferrigments.lexers.special import TextLexer
+
+    class Wrapped(HtmlFormatter):
+        def wrap(self, source):
+            yield 0, '<aside>'
+            for kind, line in source:
+                yield kind, format_html('<b>{}</b>', line)
+
+    output = highlight('<em>&', TextLexer(), Wrapped(linenos=linenos, full=True))
+    assert '&lt;aside&gt;<b>&lt;em&gt;&amp;\n</b>' in output
+
+
+def test_safe_string_token_value_is_still_source_text():
+    from ferrigments.formatters.html import mark_safe
+
+    outfile = StringIO()
+    HtmlFormatter(nowrap=True).format([(Token.Text, mark_safe('<em>'))], outfile)
+    assert outfile.getvalue() == '&lt;em&gt;\n'
+
+
+def test_generated_css_selects_literal_class_names():
+    fmt = HtmlFormatter(cssclass='a&b', classprefix='1x-')
+    outfile = StringIO()
+    fmt.format([(Token.Keyword, 'if')], outfile)
+    assert 'class="a&amp;b"' in outfile.getvalue()
+    assert 'class="1x-k"' in outfile.getvalue()
+    assert r'.a\&b .\31 x-k {' in fmt.get_style_defs()
+    assert r'#preview > pre .\31 x-k {' in fmt.get_style_defs('#preview > pre')
+
+
+def test_full_document_rejects_stylesheet_end_tag():
+    class Theme(Style):
+        background_color = '</StYlE>'
+
+    with pytest.raises(ValueError, match='Cannot embed a stylesheet'):
+        HtmlFormatter(full=True, style=Theme).format([(Token.Text, 'sample')], StringIO())

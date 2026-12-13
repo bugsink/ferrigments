@@ -439,7 +439,6 @@ LEXERS = {
     'RagelLexer': ('ferrigments.lexers.parsers', 'Ragel', ('ragel',), (), ()),
     'RagelObjectiveCLexer': ('ferrigments.lexers.parsers', 'Ragel in Objective C Host', ('ragel-objc',), ('*.rl',), ()),
     'RagelRubyLexer': ('ferrigments.lexers.parsers', 'Ragel in Ruby Host', ('ragel-ruby', 'ragel-rb'), ('*.rl',), ()),
-    'RawTokenLexer': ('ferrigments.lexers.special', 'Raw token data', (), (), ('application/x-pygments-tokens',)),
     'RdLexer': ('ferrigments.lexers.r', 'Rd', ('rd',), ('*.Rd',), ('text/x-r-doc',)),
     'ReasonLexer': ('ferrigments.lexers.ml', 'ReasonML', ('reasonml', 'reason'), ('*.re', '*.rei'), ('text/x-reasonml',)),
     'RebolLexer': ('ferrigments.lexers.rebol', 'REBOL', ('rebol',), ('*.r', '*.r3', '*.reb'), ('text/x-rebol',)),
