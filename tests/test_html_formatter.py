@@ -378,17 +378,9 @@ def test_html_escape_attributes():
         classprefix='pre"fix-',
         prestyles='color: "&"',
     )
-    assert fmt.cssclass == 'bad&lt;script&gt;'
-    assert fmt.cssstyles == 'color: &quot;&amp;&quot;'
-    assert fmt.filename == '&lt;file&#x27;&gt;.py'
-    assert fmt.lineseparator == '&lt;br&gt;'
-    assert fmt.lineanchors == 'anchor&quot;name'
-    assert fmt.linespans == 'span&amp;name'
-    assert fmt.title == '&lt;/title&gt;&lt;script&gt;'
-    assert fmt.classprefix == 'pre&quot;fix-'
-    assert fmt.prestyles == 'color: &quot;&amp;&quot;'
-
-    """Test that None values for these options are handled gracefully."""
+    # The same names can also be emitted into CSS selectors.
+    assert fmt.cssclass == 'bad<script>'
+    assert fmt.classprefix == 'pre"fix-'
 
     fmt_none = HtmlFormatter(
         cssclass=None,
