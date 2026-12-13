@@ -434,3 +434,70 @@ def test_cssfile_is_escaped_in_link_href():
         html = outfile.getvalue()
     assert 'a&amp;b.css" type="text/css">' in html
     assert '<title>a&amp;b</title>' in html
+
+
+def test_raw_token_name_and_text_render_as_data():
+    from html.parser import HTMLParser
+    from ferrigments import highlight
+    from ferrigments.lexers.special import RawTokenLexer
+
+    class Spans(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.elements = []
+            self.text = []
+
+        def handle_starttag(self, tag, attrs):
+            self.elements.append((tag, attrs))
+
+        def handle_data(self, data):
+            self.text.append(data)
+
+    formatter = HtmlFormatter(nowrap=True, debug_token_types=True)
+    parser = Spans()
+    parser.feed(highlight('Token.Name.Type"&\t\'<sample>\'\n', RawTokenLexer(), formatter))
+    parser.close()
+    assert parser.elements == [('span', [('class', 'n n-Type"&'), ('title', 'Name.Type"&')])]
+    assert ''.join(parser.text) == '<sample>\n'
+
+
+@pytest.mark.parametrize('linenos', [False, 'table'])
+def test_wrappers_must_mark_their_own_html(linenos):
+    from ferrigments import highlight
+    from ferrigments.formatters.html import format_html
+    from ferrigments.lexers.special import TextLexer
+
+    class Wrapped(HtmlFormatter):
+        def wrap(self, source):
+            yield 0, '<aside>'
+            for kind, line in source:
+                yield kind, format_html('<b>{}</b>', line)
+
+    output = highlight('<em>&', TextLexer(), Wrapped(linenos=linenos, full=True))
+    assert '&lt;aside&gt;<b>&lt;em&gt;&amp;\n</b>' in output
+
+
+def test_safe_string_token_value_is_still_source_text():
+    from ferrigments.formatters.html import mark_safe
+
+    outfile = StringIO()
+    HtmlFormatter(nowrap=True).format([(Token.Text, mark_safe('<em>'))], outfile)
+    assert outfile.getvalue() == '&lt;em&gt;\n'
+
+
+def test_generated_css_selects_literal_class_names():
+    fmt = HtmlFormatter(cssclass='a&b', classprefix='1x-')
+    outfile = StringIO()
+    fmt.format([(Token.Keyword, 'if')], outfile)
+    assert 'class="a&amp;b"' in outfile.getvalue()
+    assert 'class="1x-k"' in outfile.getvalue()
+    assert r'.a\&b .\31 x-k {' in fmt.get_style_defs()
+    assert r'#preview > pre .\31 x-k {' in fmt.get_style_defs('#preview > pre')
+
+
+def test_full_document_rejects_stylesheet_end_tag():
+    class Theme(Style):
+        background_color = '</StYlE>'
+
+    with pytest.raises(ValueError, match='Cannot embed a stylesheet'):
+        HtmlFormatter(full=True, style=Theme).format([(Token.Text, 'sample')], StringIO())
