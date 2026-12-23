@@ -11,7 +11,7 @@
 from ferrigments.formatter import Formatter
 from ferrigments.token import Keyword, Name, Comment, String, Error, \
     Number, Operator, Generic, Token, Whitespace
-from ferrigments.util import get_choice_opt
+from ferrigments.util import escape_control_chars, get_choice_opt
 from ferrigments._loop_limits import _loop_steps
 
 
@@ -136,6 +136,7 @@ class IRCFormatter(Formatter):
         self._write_lineno(outfile)
 
         for ttype, value in tokensource:
+            value = escape_control_chars(value)
             color = self.colorscheme.get(ttype)
             loop_steps = _loop_steps(len(ttype) + 1)
             while color is None and ttype.parent is not None:

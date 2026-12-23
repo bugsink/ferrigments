@@ -834,11 +834,11 @@ class ObjectiveJLexer(RegexLexer):
         'whitespace': [
             (r'(@import)(\s+)("(?:\\[\s\S]|[^"\\])*")',
              bygroups(Comment.Preproc, Whitespace, String.Double)),
-            (r'(@import)(\s+)(<(?:\\\\|\\[^\\]|[^>\\])*>)',
+            (r'(@import)(\s+)(<(?:\\[\s\S]|[^>\\])*>)',
              bygroups(Comment.Preproc, Whitespace, String.Double)),
             (r'(#(?:include|import))(\s+)("(?:\\[\s\S]|[^"\\])*")',
              bygroups(Comment.Preproc, Whitespace, String.Double)),
-            (r'(#(?:include|import))(\s+)(<(?:\\\\|\\[^\\]|[^>\\])*>)',
+            (r'(#(?:include|import))(\s+)(<(?:\\[\s\S]|[^>\\])*>)',
              bygroups(Comment.Preproc, Whitespace, String.Double)),
 
             (r'#if\s+0', Comment.Preproc, 'if0'),
@@ -1011,7 +1011,7 @@ class ObjectiveJLexer(RegexLexer):
     }
 
     def analyse_text(text):
-        if re.search(r'^\s*@import\s+[<"]', text, re.MULTILINE):
+        if re.search(r'^[^\S\n]*@import\s+[<"]', text, re.MULTILINE):
             # special directive found in most Objective-J files
             return True
         return False

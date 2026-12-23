@@ -12,6 +12,7 @@ import functools
 import os
 import sys
 import os.path
+from urllib.parse import quote
 
 from ferrigments.formatter import Formatter
 from ferrigments.formatters._html import conditional_escape, format_html, mark_safe, safe_join
@@ -359,6 +360,10 @@ class HtmlFormatter(Formatter):
         Defaults to an empty string, resulting in just `#prefix-number` links.
 
         .. versionadded:: 1.6
+
+        .. versionchanged:: 2.22
+           The values of the variables are percent-encoded and the resulting
+           URL is HTML-escaped.
 
     `filename`
         A string used to generate a filename when rendering ``<pre>`` blocks,
@@ -894,8 +899,8 @@ class HtmlFormatter(Formatter):
                     if base:
                         base += '/'
                     filename, extension = os.path.splitext(filename)
-                    url = self.tagurlformat % {'path': base, 'fname': filename,
-                                               'fext': extension}
+                    url = self.tagurlformat % {'path': quote(base), 'fname': quote(filename),
+                                               'fext': quote(extension)}
                     href = f'{url}#{self.lineanchors}-{linenumber}'
                     parts = [format_html('<a href="{}">{}</a>', href, part) if part else part
                              for part in parts]

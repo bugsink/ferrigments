@@ -3,6 +3,115 @@ Pygments changelog
 
 Pull request numbers before 2.4.2 are not linked as they refer to the now defunct Bitbucket project.
 
+Version 2.22.0
+--------------
+(not released yet)
+
+- HtmlFormatter, SvgFormatter: HTML-escape all string options that are put
+  into the output (``title``, ``classprefix``, ``prestyles``, ``cssfile``,
+  ``fontfamily`` and ``fontsize`` were missing), the token type names, and the
+  links made with ``tagurlformat``, whose file names from the tags file are
+  also percent-encoded (#3301, #3236, reported by ksanjeev284, eGkritsis,
+  kpatsakis, geostergiop, warsang, ZainabMehmut and WesR).
+
+- New lexers:
+
+  * Text with comments (#3113)
+
+- Updated lexers:
+
+  * G-code: Recognize decimal command numbers such as ``G38.2`` and ``G90.1``
+    (#3657)
+  * Gherkin: Highlight indented feature headings.
+  * VHDL: Add the VHDL-2019 keywords ``view`` and ``private`` (#3104, #3235,
+    reported by Paebbels)
+
+- Use a module-level ``__getattr__`` for the lazy lexer and formatter modules,
+  so that static type checkers understand them (#2962, #3260, reported by
+  adamchainz)
+
+- Speed up the Python lexer by about 25% by trying the rules for whitespace,
+  numbers, operators and punctuation before those for string prefixes (#3614)
+
+- The Terminal, Terminal256, TerminalTrueColor and IRC formatters now escape
+  the C0 and C1 control characters and ``DEL`` in token text using caret
+  notation (``^[``, ``M-^[``), so that control sequences in the highlighted
+  input no longer reach the terminal. Tab and newline are unchanged. Input
+  that carries its own escape sequences, such as ANSI-colored text
+  highlighted with ``-l text``, now shows them instead of rendering them
+  (#3624)
+
+- The APDL and LDIF lexers no longer use ``Token.Escape``, which is reserved
+  for the verbatim LaTeX of ``LatexEmbeddedLexer``: ``%param%`` substitutions
+  are ``String.Interpol`` and escapes in DN values are ``String.Escape``, and
+  LDIF now also finds escapes in the middle of a DN value. The ``Escape``
+  shortcut was removed from ``ferrigments.token``; use ``Token.Escape`` (#3241)
+
+- New LaTeX formatter option ``escapeinstr``: together with ``escapeinside``
+  it allows escaping to LaTeX in string literals on the command line (#1485,
+  #1486, suggested by cykerway)
+
+- Fixed superlinear regex blowup bugs and infinite loops:
+
+  * Fix quadratic running time of the DOCTYPE lookup used for guessing the
+    lexer (HTML, XML and many template lexers) on text without a closing
+    ``>`` (#3626)
+  * Objective-J, JSLT, reStructuredText, Perl: Fix exponential regex
+    backtracking on runs of backslashes in ``<...>`` include paths, JSLT
+    import paths, field list names and ``s!...!...!`` substitutions (#3228)
+  * Fix quadratic running time of the vim modeline detection used for
+    guessing the lexer on lines with many ``vi:`` or ``vim:`` starts (#3410)
+  * ADL: Fix quadratic running time on a long run of blanks followed by an
+    unexpected character (#3328, reported by BrianWillows)
+  * Gherkin, LDIF, Zone: Fix quadratic running time on long runs of blanks
+  * Fix quadratic running time of the ``analyse_text()`` heuristics of about
+    25 lexers (C and its relatives, Antlr, VB.NET, Jasmin, Smali, Objective-J,
+    Matlab, Bugs, Jags, Stan, Promela, Rebol, Easytrieve) on long runs of
+    blank lines, which made ``guess_lexer()`` very slow (#3425)
+
+- Fixed bugs:
+
+  * ca65: Fix detection of ca65 assembly in ``*.s`` files; the analyser took a
+    stray ``self`` argument and always scored 0 (#3595, #3605, reported by
+    eseifert)
+  * AMPL, Elpi, Erlang, F#, Func, JSLT, Jsonnet, Mosel, Nit, Opa, Rocq, Scheme,
+    WebAssembly, Zeek: Fix number literals. An unescaped ``.`` in the number
+    rules matched any character, and in several lexers the rule for floats
+    was never reached because the rule for integers came first. WebAssembly
+    hexadecimal integers and Zeek integers were lexed as floats
+  * VB.NET: Lex decimal literals with digit separators (``1_000_000L``,
+    ``1_234.56``) as one number (#3653)
+  * VB.NET: Recognize hexadecimal and octal literals (``&HFF``, ``&O77``)
+    instead of lexing the ``&`` as an operator, and add binary literals
+    (``&B101``), all with digit separators (#3446)
+  * TOML: Keep up to two quotes before the closing delimiter of a multiline
+    string inside the string, so that a following comment or key is no longer
+    swallowed (#3633)
+  * Gherkin: Highlight unquoted numbers in steps as numbers and not as strings
+    (#1041, #3652, reported by bhreinb)
+  * Mason, Myghty: End ``<%args>``, ``<%def .foo>`` and other blocks at their
+    closing tags, and fix cubic running time on many blocks (#3616)
+  * RegexLexer: Make the lazy processing of the token definitions thread-safe,
+    so that using a lexer class from several threads can no longer produce
+    wrong token tables (#3346)
+  * LaTeX formatter: Escape ``Token.Escape`` tokens unless the
+    ``escapeinside`` option is set, since lexers (APDL, LDIF) also use that
+    token type for their own escape syntax and so could inject LaTeX into the
+    output (#3241)
+  * Groff formatter: Write Unicode code points above U+FFFF with the four to
+    six hexadecimal digits groff accepts, instead of eight (#3291)
+  * ANTLR: Fix ``analyse_text`` returning match objects instead of scores,
+    so that grammars were not detected by ``guess_lexer``, and the target
+    detection of the Objective-C variant (#3596, #3599)
+  * Crystal, Terraform: Don't duplicate the body of an unterminated heredoc
+    (#3316)
+  * Terraform: Keep the whitespace between ``<<`` and the heredoc delimiter
+    (#3316)
+  * SystemVerilog: Fix lexing of DPI imports such as ``import "DPI-C"`` (#2765)
+  * CSS, Sass, SCSS, Less: Lex eight-digit hex colors with an alpha channel as
+    one token, and only hexadecimal digits after ``#`` as a hex color (#3609)
+
+
 Version 2.21.1
 --------------
 (released December 22nd, 2026)
@@ -224,6 +333,7 @@ Version 2.21.0
 - HtmlFormatter, SvgFormatter: escape the option values and token type names
   that end up inside generated attributes (#3236)
 
+
 Version 2.20.0
 --------------
 (released March 29th, 2026)
@@ -273,11 +383,13 @@ Version 2.20.0
 - Fix ``xterm-256`` color table (#3043)
 - Fix ``kwargs`` dictionary getting mutated on each call (#3044)
 
+
 Version 2.19.2
 --------------
 (released June 21st, 2025)
 
 * Lua: Fix regression introduced in 2.19.0 (#2882, #2839)
+
 
 Version 2.19.1
 --------------
@@ -287,6 +399,7 @@ Version 2.19.1
 
   * Ini: Fix quoted string regression introduced in 2.19.0
   * Lua: Fix a regression introduced in 2.19.0
+
 
 Version 2.19.0
 --------------
@@ -338,6 +451,7 @@ Version 2.19.0
 * Ensure lexer metadata is present (#2714)
 * Search more directories on macOS for fonts (#2809)
 * Improve test robustness (#2812)
+
 
 Version 2.18.0
 --------------
@@ -412,11 +526,13 @@ Version 2.18.0
 - Use format strings consistently (#2661)
 - Add ``__class_getitem__`` to ``Formatter`` to improve typing support (#2665)
 
+
 Version 2.17.2
 --------------
 (released November 21, 2023)
 
 - Fix a packaging issue on macOS (#2593)
+
 
 Version 2.17.1
 --------------
@@ -425,6 +541,7 @@ Version 2.17.1
 - Updated lexers:
 
   * TOML: Fix bug making lexing of single-quoted strings too eager
+
 
 Version 2.17.0
 --------------
@@ -483,11 +600,13 @@ Version 2.17.0
   snippets and example files (#2582.)
 - Improve the *Dracula* style definition to make it easier to maintain (#2575)
 
+
 Version 2.16.1
 --------------
 (released August 6th, 2023)
 
 - Fix ``native`` style missing from style list (#2484)
+
 
 Version 2.16.0
 --------------
@@ -538,6 +657,7 @@ Version 2.16.0
 - Improve contrast in Monokai style (#2448)
 - Add documentation how to create terminal code highlighting commands (#2131, #2425)
 - Add support for loading TrueType fonts to the ``ImageFormatter`` (#1960)
+
 
 Version 2.15.1
 --------------

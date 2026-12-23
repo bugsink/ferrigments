@@ -306,8 +306,22 @@ def test_ctags_link_escapes_href(monkeypatch):
     outfile = StringIO()
     fmt.format([(Name, 'hello'), (Token.Text.Whitespace, '\n')], outfile)
 
-    assert ('href="src/research&amp;notes.py?view=source&amp;tab=1#section&amp;line-42"'
+    assert ('href="src/research%26notes.py?view=source&amp;tab=1#section&amp;line-42"'
             '>hello</a>') in outfile.getvalue()
+
+
+@pytest.mark.parametrize('tag_file, href', [
+    ('q"><img src=x onerror=alert(1)>.c', 'q%22%3E%3Cimg%20src%3Dx%20onerror%3Dalert%281%29%3E.c'),
+    ('javascript:alert(1)%2F%2F.c', 'javascript%3Aalert%281%29%252F%252F.c'),
+    ('a b/c.py', 'a%20b/c.py'),
+])
+def test_ctags_file_names_are_percent_encoded(monkeypatch, tag_file, href):
+    fmt = HtmlFormatter(tagurlformat='%(path)s%(fname)s%(fext)s')
+    fmt.tagsfile = 'tags'
+    monkeypatch.setattr(fmt, '_lookup_ctag', lambda token: (tag_file, 3))
+    outfile = StringIO()
+    fmt.format([(Name, 'foo')], outfile)
+    assert f'<a href="{href}#-3">foo' in outfile.getvalue()
 
 
 def test_ctags_does_not_change_cached_token_text(monkeypatch):

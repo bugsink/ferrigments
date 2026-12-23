@@ -21,6 +21,10 @@ __all__ = ['PythonLexer', 'PythonConsoleLexer', 'PythonTracebackLexer',
            'Python2Lexer', 'Python2TracebackLexer',
            'CythonLexer', 'DgLexer', 'NumPyLexer']
 
+_LOWERCASE_PYTHON_KEYWORDS = '|'.join(
+    k for k in keyword.kwlist if k[0].islower()
+)
+
 
 class PythonLexer(RegexLexer):
     """
@@ -126,6 +130,11 @@ class PythonLexer(RegexLexer):
             include('expr'),
         ],
         'expr': [
+            (r'[^\S\n]+', Text),
+            include('numbers'),
+            (r'!=|==|<<|>>|:=|[-~+/*%=<>&^|.]', Operator),
+            (r'[]{}:(),;[]', Punctuation),
+            (r'(in|is|and|or|not)\b', Operator.Word),
             # raw f-strings and t-strings
             ('(?i)(r[ft]|[ft]r)(""")',
              bygroups(String.Affix, String.Double),
@@ -175,12 +184,6 @@ class PythonLexer(RegexLexer):
              combined('bytesescape', 'dqs')),
             ("([bB])(')", bygroups(String.Affix, String.Single),
              combined('bytesescape', 'sqs')),
-
-            (r'[^\S\n]+', Text),
-            include('numbers'),
-            (r'!=|==|<<|>>|:=|[-~+/*%=<>&^|.]', Operator),
-            (r'[]{}:(),;[]', Punctuation),
-            (r'(in|is|and|or|not)\b', Operator.Word),
             include('expr-keywords'),
             include('builtins'),
             include('magicfuncs'),
@@ -231,7 +234,7 @@ class PythonLexer(RegexLexer):
              r'(?![ \t]*(?:'           # not followed by...
              r'[:,;=^&|@~)\]}]|(?:' +  # characters and keywords that mean this isn't
                                        # pattern matching (but None/True/False is ok)
-             r'|'.join(k for k in keyword.kwlist if k[0].islower()) + r')\b))',
+             _LOWERCASE_PYTHON_KEYWORDS + r')\b))',
              bygroups(Text, Keyword), 'soft-keywords-inner'),
         ],
         'soft-keywords-inner': [
@@ -415,8 +418,11 @@ class PythonLexer(RegexLexer):
     }
 
     def analyse_text(text):
-        return shebang_matches(text, r'pythonw?(3(\.\d)?)?') or \
-            'import ' in text[:1000]
+        if text.find('import ', 0, 1000) >= 0:
+            return 1.0
+        if shebang_matches(text, r'pythonw?(3(\.\d)?)?'):
+            return 1.0
+        return 0.0
 
 
 Python3Lexer = PythonLexer
@@ -1206,6 +1212,4 @@ class NumPyLexer(PythonLexer):
 
     def analyse_text(text):
         ltext = text[:1000]
-        return (shebang_matches(text, r'pythonw?(3(\.\d)?)?') or
-                'import ' in ltext) \
-            and ('import numpy' in ltext or 'from numpy import' in ltext)
+        return 'import numpy' in ltext or 'from numpy import' in ltext

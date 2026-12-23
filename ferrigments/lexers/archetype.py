@@ -259,10 +259,14 @@ class AdlLexer(AtomsLexer):
 
     tokens = {
         'whitespace': [
+            # comment-only line; this needs the indentation, so it comes
+            # before the rule that consumes it
+            (r'^([ \t]*)(--.*)$', bygroups(Whitespace, Comment)),
+            # Consume a run of blanks at once, so that the rules after this
+            # one do not retry their leading blanks at every position of it.
+            (r'[^\S\n]+', Whitespace),
             # blank line ends
-            (r'\s{0,1000}\n', Whitespace),
-            # comment-only line
-            (r'^([ \t]{0,1000})(--.*)$', bygroups(Whitespace, Comment)),
+            (r'\s*\n', Whitespace),
         ],
         'odin_section': [
             # repeating the following two rules from the root state enable multi-line
@@ -308,8 +312,8 @@ class AdlLexer(AtomsLexer):
              Generic.Heading, 'odin_section'),
             (r'^(definition)[ \t]*\n', Generic.Heading, 'cadl_section'),
             (r'^(rules)[ \t]*\n', Generic.Heading, 'rules_section'),
-            include('archetype_id'),
-            (r'([ \t]{0,1000})(\()', bygroups(Whitespace, Punctuation), 'metadata'),
             include('whitespace'),
+            include('archetype_id'),
+            (r'\(', Punctuation, 'metadata'),
         ],
     }

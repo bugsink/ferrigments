@@ -26,6 +26,7 @@
 from ferrigments.formatter import Formatter
 from ferrigments.console import codes
 from ferrigments.style import ansicolors
+from ferrigments.util import escape_control_chars
 from ferrigments._loop_limits import _loop_steps
 
 
@@ -255,6 +256,7 @@ class Terminal256Formatter(Formatter):
             self._write_lineno(outfile)
 
         for ttype, value in tokensource:
+            value = escape_control_chars(value)
             not_found = True
             loop_steps = _loop_steps(len(ttype) + 1)
             while ttype and not_found:

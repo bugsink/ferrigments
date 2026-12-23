@@ -531,6 +531,7 @@ LEXERS = {
     'TerraformLexer': ('ferrigments.lexers.configs', 'Terraform', ('terraform', 'tf', 'hcl'), ('*.tf', '*.hcl'), ('application/x-tf', 'application/x-terraform')),
     'TexLexer': ('ferrigments.lexers.markup', 'TeX', ('tex', 'latex'), ('*.tex', '*.aux', '*.toc'), ('text/x-tex', 'text/x-latex')),
     'TextLexer': ('ferrigments.lexers.special', 'Text only', ('text',), ('*.txt',), ('text/plain',)),
+    'TextWithCommentsLexer': ('ferrigments.lexers.textfmts', 'Text with comments', ('text-with-comments',), (), ()),
     'ThingsDBLexer': ('ferrigments.lexers.thingsdb', 'ThingsDB', ('ti', 'thingsdb'), ('*.ti',), ()),
     'ThriftLexer': ('ferrigments.lexers.dsls', 'Thrift', ('thrift',), ('*.thrift',), ('application/x-thrift',)),
     'TiddlyWiki5Lexer': ('ferrigments.lexers.markup', 'tiddler', ('tid',), ('*.tid',), ('text/vnd.tiddlywiki',)),
