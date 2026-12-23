@@ -308,19 +308,12 @@ class CommonLispLexer(RegexLexer):
     # couple of useful regexes
 
     # characters that are not macro-characters and can be used to begin a symbol
-    #
-    # "+-/" here is an unescaped range (+,-./ ), not the three literal characters
-    # + - / it looks like - so nonmacro already matches "." (and ",", though that
-    # one turns out not to matter below). constituent then adds "." again via its
-    # own explicit "[#.:]". A run of "." inside symbol's (?:{constituent})* can
-    # therefore be attributed to either alternative on every iteration, and when
-    # the enclosing rule (e.g. the "*symbol*" special-variable rule below) fails
-    # to close, the engine retries every such split before giving up - quadratic
-    # in the run's length. Dropping the redundant "." from constituent's own
-    # suffix removes the second path without changing what nonmacro accepts
-    # (which some real symbols, e.g. one starting with a literal ".", rely on).
-    nonmacro = r'\\.|[\w!$%&*+-/<=>?@\[\]^{}~]'
-    constituent = nonmacro + '|[#:]'
+    nonmacro_chars = r'\w!$%&*+-/<=>?@\[\]^{}~'
+    nonmacro = r'\\.|[' + nonmacro_chars + r']'
+    # Symbols may continue with the same characters plus '#' and ':' ('.' is
+    # already in the `+-/` range).  A single character class gives every
+    # character exactly one way to match, which keeps the repetition linear.
+    constituent = r'\\.|[#:' + nonmacro_chars + r']'
     terminated = r'(?=[ "()\'\n,;`])'  # whitespace or terminating macro characters
 
     # symbol token, reverse-engineered from hyperspec
@@ -1685,11 +1678,12 @@ class EmacsLispLexer(RegexLexer):
     # couple of useful regexes
 
     # characters that are not macro-characters and can be used to begin a symbol
-    # See the comment on CommonLispLexer.nonmacro above: constituent's own
-    # "[#.:]" duplicates the "." that nonmacro's "+-/" range already lets
-    # through, with the same quadratic-backtracking risk.
-    nonmacro = r'\\.|[\w!$%&*+-/<=>?@^{}~|]'
-    constituent = nonmacro + '|[#:]'
+    nonmacro_chars = r'\w!$%&*+-/<=>?@^{}~|'
+    nonmacro = r'\\.|[' + nonmacro_chars + r']'
+    # Symbols may continue with the same characters plus '#' and ':' ('.' is
+    # already in the `+-/` range).  A single character class gives every
+    # character exactly one way to match, which keeps the repetition linear.
+    constituent = r'\\.|[#:' + nonmacro_chars + r']'
     terminated = r'(?=[ "()\]\'\n,;`])'  # whitespace or terminating macro characters
 
     # symbol token, reverse-engineered from hyperspec
@@ -2382,6 +2376,7 @@ class ShenLexer(RegexLexer):
             (r'"', String, '#pop'),
             (r'c#\d{1,3};', String.Escape),
             (r'~[ARS%]', String.Interpol),
+            (r'[^"c~]+', String),
             (r'(?s).', String),
         ],
 
@@ -3120,7 +3115,10 @@ class JanetLexer(RegexLexer):
             #
             #   non-empty content enclosed by a pair of n-backticks
             #   with optional leading @
-            (r'@?(`+)([\s\S])+?\1', String),
+            (r'@?(`+)(?!`)([\s\S])+?\1', String),
+            # an unclosed run of backticks is taken at once, since the rule
+            # above scans the rest of the text for each of them
+            (r'@?`+', Error),
 
             # things that hang out on front
             #

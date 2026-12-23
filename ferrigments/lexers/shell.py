@@ -76,7 +76,7 @@ class BashLexer(RegexLexer):
         'data': [
             (r'(?s)\$?"(\\.|[^"\\$])*"', String.Double),
             (r'"', String.Double, 'string'),
-            (r"(?s)\$'(\\\\|\\[0-7]+|\\.|[^'\\])*'", String.Single),
+            (r"(?s)\$'(\\.|[^'\\])*'", String.Single),
             (r"(?s)'.*?'", String.Single),
             (r';', Punctuation),
             (r'&', Punctuation),
@@ -88,7 +88,7 @@ class BashLexer(RegexLexer):
         ],
         'string': [
             (r'"', String.Double, '#pop'),
-            (r'(?s)(\\\\|\\[0-7]+|\\.|[^"\\$])+', String.Double),
+            (r'(?s)(\\.|[^"\\$])+', String.Double),
             include('interp'),
         ],
         'curly': [
@@ -236,7 +236,7 @@ class BashSessionLexer(ShellSessionBaseLexer):
 
     _innerLexerCls = BashLexer
     _ps1rgx = re.compile(
-        r'^((?:(?:\[.*?\])|(?:\(\S+\))?(?:| |sh\S*?|\w+\S+[@:]\S+(?:\s+\S+)' \
+        r'^((?:(?:\[.*?\])|(?:\(\S+\))?(?:| |sh\S*?|\w[^\s@:]*[@:]\S+(?:\s+\S+)' \
         r'?|\[\S+[@:][^\n]+\].+))\s*[$#%❯]\s*)(.*\n?)')
     _ps2 = '> '
 
@@ -608,8 +608,8 @@ class TcshLexer(RegexLexer):
             (r';', Punctuation),
         ],
         'data': [
-            (r'(?s)"(\\\\|\\[0-7]+|\\.|[^"\\])*"', String.Double),
-            (r"(?s)'(\\\\|\\[0-7]+|\\.|[^'\\])*'", String.Single),
+            (r'(?s)"(\\.|[^"\\])*"', String.Double),
+            (r"(?s)'(\\.|[^'\\])*'", String.Single),
             (r'\s+', Text),
             (r'[^=\s\[\]{}()$"\'`\\;#]+', Text),
             (r'\d+(?= |\Z)', Number),
@@ -761,7 +761,7 @@ class PowerShellLexer(RegexLexer):
         'heredoc-double': [
             (r'\n"@', String.Heredoc, '#pop'),
             (r'\$\(', Punctuation, 'child'),
-            (r'[^@\n]+"]', String.Heredoc),
+            (r'[^$\n]+', String.Heredoc),
             (r".", String.Heredoc),
         ]
     }
@@ -830,9 +830,9 @@ class FishShellLexer(RegexLexer):
             (r'<<-?\s*(\'?)\\?(\w+)[\w\W]+?\2', String),
         ],
         'data': [
-            (r'(?s)\$?"(\\\\|\\[0-7]+|\\.|[^"\\$])*"', String.Double),
+            (r'(?s)\$?"(\\.|[^"\\$])*"', String.Double),
             (r'"', String.Double, 'string'),
-            (r"(?s)\$'(\\\\|\\[0-7]+|\\.|[^'\\])*'", String.Single),
+            (r"(?s)\$'(\\.|[^'\\])*'", String.Single),
             (r"'(\\\\|\\[^\\]|[^'\\])*'", String.Single),
             (r';', Punctuation),
             (r'&|\||\^|<|>', Operator),
@@ -842,7 +842,7 @@ class FishShellLexer(RegexLexer):
         ],
         'string': [
             (r'"', String.Double, '#pop'),
-            (r'(?s)(\\\\|\\[0-7]+|\\.|[^"\\$])+', String.Double),
+            (r'(?s)(\\.|[^"\\$])+', String.Double),
             include('interp'),
         ],
         'paren': [
@@ -902,7 +902,7 @@ class ExeclineLexer(RegexLexer):
         ],
         'string': [
             (r'"', String.Double, '#pop'),
-            (r'(?s)(\\\\|\\.|[^"\\$])+', String.Double),
+            (r'(?s)(\\.|[^"\\$])+', String.Double),
             include('interp'),
         ],
         'curly': [

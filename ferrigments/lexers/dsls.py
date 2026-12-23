@@ -12,9 +12,9 @@ from ferrigments import _re as re
 
 from ferrigments.lexer import ExtendedRegexLexer, RegexLexer, bygroups, words, \
     include, default, this, using, combined
-from ferrigments.token import Text, Comment, Operator, Keyword, Name, String, \
-    Number, Punctuation, Whitespace
 from ferrigments._loop_limits import _loop_steps
+from ferrigments.token import Text, Comment, Operator, Keyword, Name, String, \
+    Number, Punctuation, Whitespace, Error
 
 __all__ = ['ProtoBufLexer', 'ZeekLexer', 'PuppetLexer', 'RslLexer',
            'MscgenLexer', 'VGLLexer', 'AlloyLexer', 'PanLexer',
@@ -103,7 +103,7 @@ class ThriftLexer(RegexLexer):
                 bygroups(Keyword.Namespace, Whitespace), 'namespace'),
             (r'(enum|union|struct|service|exception)(\s+)',
                 bygroups(Keyword.Declaration, Whitespace), 'class'),
-            (r'((?:(?:[^\W\d]|\$)[\w.\[\]$<>]*\s+){1,16}?)'  # return args
+            (r'((?:(?:[^\W\d]|\$)[\w.\[\]$<>]*\s+){1,16}?)'  # return arguments
              r'((?:[^\W\d]|\$)[\w$]*)'                  # method name
              r'(\s*)(\()',                              # signature start
              bygroups(using(this), Name.Function, Whitespace, Operator)),
@@ -198,7 +198,7 @@ class ZeekLexer(RegexLexer):
     version_added = '2.5'
 
     _hex = r'[0-9a-fA-F]'
-    _float = r'((\d*\.?\d+)|(\d+\.?\d*))([eE][-+]?\d+)?'
+    _float = r'(?:\d*\.\d+|\d+|\d+\.)(?:[eE][-+]?\d+)?'
     _h = r'[A-Za-z0-9][-A-Za-z0-9]*'
 
     tokens = {
@@ -307,6 +307,11 @@ class ZeekLexer(RegexLexer):
 
             # Hostnames
             (_h + r'(\.' + _h + r')+', String),
+
+            # Digits that none of the rules above accepted, e.g. before a letter:
+            # consume them all at once, or the rules above would fail on every
+            # position of a long run of digits again.
+            (r'\d+', Error),
         ],
 
         'operators': [
@@ -334,12 +339,14 @@ class ZeekLexer(RegexLexer):
             (r'\\.', String.Escape),
             (r'%-?[0-9]*(\.[0-9]+)?[DTd-gsx]', String.Escape),
             (r'"', String, '#pop'),
+            (r'[^\n"%\\]+', String),
             (r'.', String),
         ],
 
         'regex': [
             (r'\\.', String.Escape),
             (r'/', String.Regex, '#pop'),
+            (r'[^\n/\\]+', String.Regex),
             (r'.', String.Regex),
         ],
     }
@@ -695,8 +702,8 @@ class PanLexer(RegexLexer):
             (r';', Punctuation),
         ],
         'data': [
-            (r'(?s)"(\\\\|\\[0-7]+|\\.|[^"\\])*"', String.Double),
-            (r"(?s)'(\\\\|\\[0-7]+|\\.|[^'\\])*'", String.Single),
+            (r'(?s)"(\\.|[^"\\])*"', String.Double),
+            (r"(?s)'(\\.|[^'\\])*'", String.Single),
             (r'\s+', Whitespace),
             (r'[^=\s\[\]{}()$"\'`\\;#]+', Text),
             (r'\d+(?= |\Z)', Number),

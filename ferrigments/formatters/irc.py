@@ -138,10 +138,12 @@ class IRCFormatter(Formatter):
         for ttype, value in tokensource:
             color = self.colorscheme.get(ttype)
             loop_steps = _loop_steps(len(ttype) + 1)
-            while color is None:
+            while color is None and ttype.parent is not None:
                 next(loop_steps)
-                ttype = ttype[:-1]
+                ttype = ttype.parent
                 color = self.colorscheme.get(ttype)
+            if color is None:
+                color = ('', '')
             if color:
                 color = color[self.darkbg]
                 spl = value.split('\n')
