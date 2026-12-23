@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "ferrigments"
-version = "2.21.0.post3"
+version = "2.21.1.post1"
 requires-python = ">=3.11"
 license = "BSD-2-Clause AND BSD-3-Clause AND MIT AND CNRI-Python"
 license-files = ["AUTHORS", "LICENSE", "licenses/**/LICENSE*", "rust/vendor/rustpython-sre/LICENSE*"]

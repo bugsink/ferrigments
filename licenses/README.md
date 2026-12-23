@@ -2,7 +2,8 @@
 
 Pygments and original Ferrigments changes are licensed under
 [BSD-2-Clause](../LICENSE). The upstream authors are listed in
-[AUTHORS](../AUTHORS). The upstream base is Pygments 2.21.0.
+[AUTHORS](../AUTHORS). The upstream base is Pygments 2.21.1 with changes through
+[ce171c10](https://github.com/pygments/pygments/commit/ce171c100526ad30a32c9f9862fd9016957fb1cf).
 
 The vendored [RustPython SRE engine](../rust/vendor/rustpython-sre/SOURCE.md)
 keeps the [MIT license](../rust/vendor/rustpython-sre/LICENSE) and

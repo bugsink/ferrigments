@@ -29,7 +29,7 @@ from io import StringIO, BytesIO
 from ferrigments._regex_budget import RegexBudget, RegexBudgetExceeded, RegexBudgetUnsupported, regex_budget
 from ferrigments._loop_limits import _loop_steps
 
-__version__ = '2.21.0'
+__version__ = '2.21.1'
 __docformat__ = 'restructuredtext'
 
 __all__ = [
