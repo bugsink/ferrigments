@@ -27,7 +27,8 @@ jobs:
         include:
           - runner: ubuntu-24.04-arm
             python: '3.12'
-          - runner: macos-latest
+          # Leave the scarce ARM runners for the native release wheel.
+          - runner: macos-15-intel
             python: '3.12'
           - runner: windows-latest
             python: '3.12'
